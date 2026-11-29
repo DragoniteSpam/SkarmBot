@@ -5,7 +5,8 @@
 // don't touch this stuff - unless you want to, i guess
 
 import { Activity, Client, Events, 
-    GatewayIntentBits, Message, OmitPartialGroupDMChannel, PartialMessageReaction } from 'discord.js';
+    GatewayIntentBits, Message, OmitPartialGroupDMChannel, PartialMessageReaction, 
+	Presence} from 'discord.js';
 import fs from "fs";
 import { spawn } from "child_process";
 // discord things
@@ -89,60 +90,55 @@ client.on(Events.ClientReady, (e) => {
 	
 })
 
-client.Dispatcher.on(events.PRESENCE_UPDATE, e => {
+client.on(Events.PresenceUpdate, (op: Presence | null, np: Presence | null) => {
 	if(bot)
-		setTimeout(()=>{bot.OnPresenceUpdate(e);},20);
+		setTimeout(()=>{bot.OnPresenceUpdate(op, np);},20);
 });
 
-client.Dispatcher.on(events.PRESENCE_MEMBER_INFO_UPDATE, e => {
+client.on(Events.MessageCreate, (msg: OmitPartialGroupDMChannel<Message<boolean>>) => {
 	if(bot)
-		bot.OnPresenceMemberUpdate(e);
+		bot.OnMessageCreate(msg);
 });
 
-client.Dispatcher.on(events.MESSAGE_CREATE, e => {
-	if(bot)
-		bot.OnMessageCreate(e);
-});
-
-client.Dispatcher.on(events.MESSAGE_DELETE, e => {
+client.on(events.MESSAGE_DELETE, e => {
 	if(bot)
 		bot.OnMessageDelete(e.message);
 });
 
 //handle bulk message deletes
-client.Dispatcher.on(events.MESSAGE_DELETE_BULK, e => {
+client.on(events.MESSAGE_DELETE_BULK, e => {
 	if(bot)
 		for(let message of e.messages)
 			bot.OnMessageDelete(message);
 });
 
-client.Dispatcher.on(events.MESSAGE_REACTION_ADD, e => {
+client.on(events.MESSAGE_REACTION_ADD, e => {
 	if(bot)
 		bot.OnMessageReactionAdd(e);
 });
 
-client.Dispatcher.on(events.GUILD_MEMBER_ADD, e => {
+client.on(events.GUILD_MEMBER_ADD, e => {
 	if(bot)
 		bot.OnMemberAdd(e);
 });
 
-client.Dispatcher.on(events.GUILD_MEMBER_UPDATE, e => {
+client.on(events.GUILD_MEMBER_UPDATE, e => {
 	if(bot)
 		bot.OnMemberUpdate(e);
 });
 
-client.Dispatcher.on(events.GUILD_MEMBER_REMOVE, e => {
+client.on(events.GUILD_MEMBER_REMOVE, e => {
 	if(bot)
 		bot.OnMemberRemove(e);
 });
 
 
-client.Dispatcher.on(events.GUILD_BAN_ADD, e => {
+client.on(events.GUILD_BAN_ADD, e => {
 	if(bot)
 		bot.OnGuildBanAdd(e);
 });
 
-client.Dispatcher.on(events.GUILD_BAN_REMOVE, e => {
+client.on(events.GUILD_BAN_REMOVE, e => {
 	if(bot)
 		bot.OnGuildBanRemove(e);
 });
@@ -153,18 +149,18 @@ client.Dispatcher.on(events.GUILD_BAN_REMOVE, e => {
 // Because of this, these packets may be expected to arrive out of order.
 // 20ms async period suggested for any channel state switching.
 
-client.Dispatcher.on(events.VOICE_CHANNEL_JOIN, e => {
+client.on(events.VOICE_CHANNEL_JOIN, e => {
 	if(bot)
 		bot.OnVoiceChannelJoin(e);
 });
 
-client.Dispatcher.on(events.VOICE_CHANNEL_LEAVE, e => {
+client.on(events.VOICE_CHANNEL_LEAVE, e => {
 	if(bot)
 		bot.OnVoiceChannelLeave(e);
 });
 
 
-client.Dispatcher.on(events.DISCONNECTED, e => {
+client.on(events.DISCONNECTED, e => {
 	console.error("Network Error: disconnected at " + (new Date()).toString());
 	uptimeController.disconnectTime = Date.now();
 });

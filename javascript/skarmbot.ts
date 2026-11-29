@@ -1,4 +1,7 @@
 "use strict";
+
+import { Client, Guild, Message, OmitPartialGroupDMChannel, Presence } from "discord.js";
+
 // actual bot code goes here, because i want to try to only have bot.js
 // for delegating work on events
 const fs = require("fs");
@@ -17,11 +20,26 @@ const Users = require("./user.js");
 const Guilds = require("./guild.js");
 
 class Bot {
+    version: string;
+    pid: number;
+    client: Client<boolean>;
+    nick: string;
+    minimumMessageReplyLength: number;
+    shanties: any;
+    comics: any;
+    toBeDeletedCache: {};
+    mapping: any;
+    keywords: any;
+    games: string[];
+    game: number;
+    timer30min: NodeJS.Timeout;
+    gameChanger: () => void;
+    timer1min: NodeJS.Timeout;
     /**
-     * @param {discordie} client: pointer to Discordie object used to access all discord data not supplied by the event skarm has to handle
-     * @param {number} version: the count of how many git commits skarm is currently sitting on.
+     * @param client: pointer to Discord library object used to access all discord data not supplied by the event skarm has to handle
+     * @param version: the count of how many git commits skarm is currently sitting on.
      **/
-    constructor(client, version) {
+    constructor(client: Client, version: string) {
         this.version = `${version}`;
 
         /**
@@ -226,15 +244,15 @@ class Bot {
 
     }
 
-    OnMessageCreate(e) {
+    OnMessageCreate(message: OmitPartialGroupDMChannel<Message<boolean>>) {
         // don't respond to other bots (or yourself)
-        if (e.message.author.bot) {
+        if (message.author.bot) {
 
             // special case: when the bot itself sent the message "sorry...", delete it after a short duration
-            if (e.message.author.id === Constants.ID) {
-                if (e.message.content === "sorry...") {
+            if (message.author.id === Constants.ID) {
+                if (message.content === "sorry...") {
                     setTimeout(function () {
-                        e.message.delete();
+                        message.delete();
                     }, 12000);
                 }
             }
@@ -243,22 +261,24 @@ class Bot {
 
         // i don't know how you would delete a message the instant it's created,
         // but apparently it can happen...
-        if (e.message.deleted) {
-            return false;
-        }
+        // discord.js doesn't have this property (TODO: investigate.  
+        //      I can't right now as I'm sitting at the airport doing this rewrite without wifi)
+        // if (message.deleted) {
+        //     return false;
+        // }
 
         // don't respond to messages with no content and no body.  
         // Usually happens when there is a new member joining announcement message.
-        if (!e.message.content && !e.message.attachments) {
+        if (!message.content && !message.attachments) {
             Skarm.spam("Received an empty message.  Probably someone joining.");
-            console.log(e.message);
+            console.log(message);
             return;  // take no further action with this
         }
 
-        if (e.message.isPrivate) {
-            this.OnDirectMessage(e);
+        if (message.channel.isDMBased()) {
+            this.OnDirectMessage(message);
         } else {
-            this.OnGuildMessage(e);
+            this.OnGuildMessage(message);
         }
     }
 
@@ -395,23 +415,24 @@ class Bot {
         return false;
     }
 
-    OnDirectMessage(e) {
-        let userData = Users.get(e.message.author.id);
-        let msg = e.message.content.toLowerCase();
+    OnDirectMessage(message: OmitPartialGroupDMChannel<Message<boolean>>) {
+        if(!message.channel.isDMBased()) return;
+        let userData = Users.get(message.author.id);
+        let msg = message.content.toLowerCase();
 
         // basic commands
         switch (msg) {
             case "help":
-                e.message.channel.sendMessage("The direct messages interface is still in its early stages.  The currently available commands are: `help`, `staged`, `clear`.  To submit an image, just send me an image.");
+                message.channel.send("The direct messages interface is still in its early stages.  The currently available commands are: `help`, `staged`, `clear`.  To submit an image, just send me an image.");
                 return;
                 break;
 
             case "staged":
                 if (userData.stagedImage) {
-                    e.message.channel.sendMessage(`Currently staged image submission: ${userData.stagedImage}\nTo clear this staged image, use the command \`clear\``);
+                    message.channel.send(`Currently staged image submission: ${userData.stagedImage}\nTo clear this staged image, use the command \`clear\``);
                     return;
                 } else {
-                    e.message.channel.sendMessage(`Your profile currently has no staged image to submit.`);
+                    message.channel.send(`Your profile currently has no staged image to submit.`);
                     return;
                 }
                 break;
@@ -469,35 +490,21 @@ class Bot {
         e.message.channel.sendMessage("Unexpected direct message recieved.");
     }
 
-    OnPresenceUpdate(e) {
+    OnPresenceUpdate(op: Presence | null, np: Presence | null) {
 
         let proceed = (n) => {
-            if (Users.get(e.user.id).previousName) {
-                return Guilds.get(e.guild.id).notify(this.client, Constants.Notifications.NAME_CHANGE, e);
+            if (Users.get(op?.user?.id).previousName) {
+                return Guilds.get(op?.guild?.id).notify(this.client, Constants.Notifications.NAME_CHANGE, op, np);
             }
+            // no idea why this does
             if (n > 0) {
                 return setTimeout(() => { proceed(n - 1); }, 25);
             }
         };
 
-        if (e.user.bot) return;
+        if (op?.user?.bot) return;
         //Skarm.spam("Presence Update detected for User : "+ (e.user.id));
         proceed(100);
-    }
-
-    OnPresenceMemberUpdate(e) {
-        if (e.old.username !== e.new.username) {
-            Users.get(e.new.id).previousName = e.old.username;
-            console.log(`Old username ${e.old.username} updated to new username ${e.new.username}`);
-            //Skarm.spam(`Username update set to user object:  ${Users.get(e.new.id).previousName} is now ${e.new.username}`);
-            //Skarm.spam("OnPresenceMemberUpdate JSON object for user: "+JSON.stringify(Users.get(e.new.id)));
-            setTimeout(() => {
-                Users.get(e.new.id).previousName = undefined;
-                //Skarm.spam("Username update timeout");
-            }, 10000);
-        } else {
-            //Skarm.spam("No change detected: "+e.old.username+" -> "+ e.new.username);
-        }
     }
 
     /**
