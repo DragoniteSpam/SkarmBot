@@ -1,11 +1,15 @@
 {
+  "name": "SkarmBot",
   "type": "commonjs",
   "dependencies": {
+    "@types/node": "^26.6.11",
     "child_process": "^1.0.2",
     "cron-schedule": "^5.0.4",
     "crypto-js": "^4.1.1",
-    "discordie": "^0.11.0",
+    "discord.js": "^14.28.1",
     "node-wolfram": "^0.0.1",
-    "request": "^2.88.2"
+    "request": "^2.88.2",
+    "tsx": "^4.23.15",
+    "typescript": "^7.0.2"
   }
 }
