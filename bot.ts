@@ -4,49 +4,51 @@
 
 // don't touch this stuff - unless you want to, i guess
 
-import { Activity, Client, Events, 
-    GatewayIntentBits, Message, OmitPartialGroupDMChannel, PartialMessageReaction, 
-	Presence} from 'discord.js';
+import {
+	Activity, Client, Events,
+	GatewayIntentBits, Message, MessageReaction, OmitPartialGroupDMChannel, PartialMessage, PartialMessageReaction,
+	Presence
+} from 'discord.js';
 import fs from "fs";
 import { spawn } from "child_process";
 // discord things
 
 // we made these
 import Skarm from "./javascript/skarm.js";
-import SkarmBot from "./javascript/skarmbot.js";
 import Encrypt from "./javascript/encryption.js";
 import Users from "./javascript/user.js";
 import Guilds from "./javascript/guild.js";
 import { Constants } from './javascript/constants.js';
+import { SkarmBot } from './javascript/skarmbot.js';
 
 // i'm in?
 let tokenPath = "../discord_prod_token.txt";
-if(process.env["SKARM_MODE"] === "test") {
+if (process.env["SKARM_MODE"] === "test") {
 	tokenPath = "../discord_test_token.txt";
 }
 const token = fs.readFileSync(tokenPath).toString().trim();
 console.log(`Attempting to connect with token from: ${tokenPath}`);
 
 // javascript
-String.prototype.replaceAll = function(search, replacement) {
-    return this.replace(new RegExp(search, "g"), replacement);
+String.prototype.replaceAll = function (search, replacement) {
+	return this.replace(new RegExp(search, "g"), replacement);
 };
 
 const client = new Client({
-    intents: [
-        GatewayIntentBits.Guilds,
-        GatewayIntentBits.MessageContent,
-        GatewayIntentBits.GuildPresences,
-        GatewayIntentBits.GuildMessageReactions,
-    ]
+	intents: [
+		GatewayIntentBits.Guilds,
+		GatewayIntentBits.MessageContent,
+		GatewayIntentBits.GuildPresences,
+		GatewayIntentBits.GuildMessageReactions,
+	]
 });
 
 client.login(token);
 
 
 let uptimeController = {
-	connectTime:     0,
-	disconnectTime:  0
+	connectTime: 0,
+	disconnectTime: 0
 };
 
 let bot: SkarmBot;
@@ -62,12 +64,12 @@ client.on(Events.ClientReady, (e) => {
 	Constants.initializeDynamics(client);
 
 	let dataPuller = spawn('pwsh', [Constants.skarmRootPath + "pullData.ps1"]);
-    let skarmVersion = undefined;
+	let skarmVersion = undefined;
 	Encrypt.initialize();
 	dataPuller.on('exit', (code) => {
 		console.log("Pulled in skarmData.\nGit revision count: " + code);
-        skarmVersion ??= code;
-        console.log("Using version data: ", skarmVersion);
+		skarmVersion ??= code;
+		console.log("Using version data: ", skarmVersion);
 		Users.initialize(client);
 		Guilds.initialize(client);
 		bot = new SkarmBot(client, skarmVersion);
@@ -81,65 +83,67 @@ client.on(Events.ClientReady, (e) => {
 		if (message.length > 1) {	//if this minimum isn't included, extra new lines get added between each printed line
 			console.log(message.replaceAll("\n", "").replaceAll("\r", ""));
 		}
-        
-        let versionStartString = "Version: ";
-        if(message.includes(versionStartString)){
-            skarmVersion = message.substring(message.indexOf(versionStartString) + versionStartString.length);
-        }
+
+		let versionStartString = "Version: ";
+		if (message.includes(versionStartString)) {
+			skarmVersion = message.substring(message.indexOf(versionStartString) + versionStartString.length);
+		}
 	});
-	
+
 })
 
 client.on(Events.PresenceUpdate, (op: Presence | null, np: Presence | null) => {
-	if(bot)
-		setTimeout(()=>{bot.OnPresenceUpdate(op, np);},20);
+	if (bot)
+		setTimeout(() => { bot.OnPresenceUpdate(op, np); }, 20);
 });
 
-client.on(Events.MessageCreate, (msg: OmitPartialGroupDMChannel<Message<boolean>>) => {
-	if(bot)
-		bot.OnMessageCreate(msg);
+client.on(Events.MessageCreate, (message: OmitPartialGroupDMChannel<Message<boolean>>) => {
+	if (bot)
+		bot.OnMessageCreate(message);
 });
 
-client.on(events.MESSAGE_DELETE, e => {
-	if(bot)
-		bot.OnMessageDelete(e.message);
+client.on(Events.MessageDelete, (message: OmitPartialGroupDMChannel<Message<boolean>> | PartialMessage<boolean>) => {
+	if (bot)
+		bot.OnMessageDelete(message);
 });
 
 //handle bulk message deletes
-client.on(events.MESSAGE_DELETE_BULK, e => {
-	if(bot)
-		for(let message of e.messages)
-			bot.OnMessageDelete(message);
+client.on(Events.MessageBulkDelete, (messages) => {
+	if (bot)
+		messages.map((msg) => {
+			bot.OnMessageDelete(msg);
+		});
+
 });
 
-client.on(events.MESSAGE_REACTION_ADD, e => {
-	if(bot)
+client.on(Events.MessageReactionAdd, (e: MessageReaction | PartialMessageReaction) => {
+	if (bot)
 		bot.OnMessageReactionAdd(e);
 });
 
 client.on(events.GUILD_MEMBER_ADD, e => {
-	if(bot)
+	if (bot)
 		bot.OnMemberAdd(e);
 });
 
 client.on(events.GUILD_MEMBER_UPDATE, e => {
-	if(bot)
+	if (bot)
 		bot.OnMemberUpdate(e);
 });
 
 client.on(events.GUILD_MEMBER_REMOVE, e => {
-	if(bot)
+	if (bot)
 		bot.OnMemberRemove(e);
 });
 
 
 client.on(events.GUILD_BAN_ADD, e => {
-	if(bot)
+	if (bot)
 		bot.OnGuildBanAdd(e);
 });
 
 client.on(events.GUILD_BAN_REMOVE, e => {
-	if(bot)
+	if (bot)
 		bot.OnGuildBanRemove(e);
 });
 
@@ -150,12 +154,12 @@ client.on(events.GUILD_BAN_REMOVE, e => {
 // 20ms async period suggested for any channel state switching.
 
 client.on(events.VOICE_CHANNEL_JOIN, e => {
-	if(bot)
+	if (bot)
 		bot.OnVoiceChannelJoin(e);
 });
 
 client.on(events.VOICE_CHANNEL_LEAVE, e => {
-	if(bot)
+	if (bot)
 		bot.OnVoiceChannelLeave(e);
 });
 

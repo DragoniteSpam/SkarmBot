@@ -1,33 +1,47 @@
 "use strict";
 
-import { Client, Guild, Message, OmitPartialGroupDMChannel, Presence } from "discord.js";
+import { Client, Guild, GuildMember, Message, MessageReaction, OmitPartialGroupDMChannel, PartialMessage, PartialMessageReaction, Presence } from "discord.js";
 
 // actual bot code goes here, because i want to try to only have bot.js
 // for delegating work on events
-const fs = require("fs");
+import fs from "fs";
 
-const { ShantyCollection, Shanty } = require("./shanties.js");
-const Skarm = require("./skarm.js");
-const Constants = require("./constants.js");
-const Commands = require("./commands.js");
-const Keywords = require("./keywords.js");
-const ComicsCollection = require("./comics.js");
-const Skinner = require("./skinnerbox.js");
-const { spawn } = require("child_process");
-const Permissions = require("./permissions.js");
+import { ShantyCollection, Shanty } from "./shanties.js";
+import Skarm from "./skarm.js";
+import { Constants } from "./constants.js";
+import Commands from "./commands.js";
+import Keywords from "./keywords.js";
+import ComicsCollection from "./comics.js";
+import Skinner from "./skinnerbox.js";
+import { spawn } from "child_process";
+import Permissions from "./permissions.js";
 
-const Users = require("./user.js");
-const Guilds = require("./guild.js");
+import Users from "./user.js";
+import Guilds from "./guild.js";
 
-class Bot {
+export class SkarmBot {
     version: string;
+
+    /**
+     * Process ID - the unique identifier for this particular instance if multiple instances of skarmbot are running.
+     * upper bits: randomly generated.  Lower bits: mod of version number
+     * a random number generated and bound to a given version of the Bot class for the sake of being able to terminate a specific instance of skarm when multiple are running during testing or accidental forks occur
+     */
     pid: number;
+
     client: Client<boolean>;
     nick: string;
     minimumMessageReplyLength: number;
     shanties: any;
     comics: any;
-    toBeDeletedCache: {};
+
+    /**
+     * keeps a short lifespan cache of messages sent by skarm which are going to be deleted,
+     * and provides a fast lane for the author who triggered the message or a moderator to remove the message without waiting for the timer.
+     * This hashmap is modified by OnMessageReactionAdd and Skarm.sendMessageDelete
+     * @type Hashmap:  (MessageID:String) -> Object {senderID:String, self:Boolean, timeout:JStimeout}
+     */
+    toBeDeletedCache: { [key: string]: { senderID: string; self: boolean; timeout: any } };
     mapping: any;
     keywords: any;
     games: string[];
@@ -42,15 +56,6 @@ class Bot {
     constructor(client: Client, version: string) {
         this.version = `${version}`;
 
-        /**
-         * Process ID - the unique identifier for this particular instance if multiple instances of skarmbot are running.
-         * 
-         * upper bits: randomly generated.  Lower bits: mod of version number
-         * 
-         * a random number generated and bound to a given version of the Bot class for the sake of being able to terminate a specific instance of skarm when multiple are running during testing or accidental forks occur
-         * 
-         * @type int 
-         */
         this.pid = Math.floor(Math.random() * Constants.processIdMax) << Constants.versionOffsetBits + this.version % Constants.versionOffsetBits;
 
         this.client = client;
@@ -63,12 +68,6 @@ class Bot {
 
         this.comics = ComicsCollection.initialize(this);
 
-        /**
-         * keeps a short lifespan cache of messages sent by skarm which are going to be deleted,
-         * and provides a fast lane for the author who triggered the message or a moderator to remove the message without waiting for the timer.
-         * This hashmap is modified by OnMessageReactionAdd and Skarm.sendMessageDelete
-         * @type Hashmap:  (MessageID:String) -> Object {senderID:String, self:Boolean, timeout:JStimeout}
-         */
         this.toBeDeletedCache = {};
 
         this.mapping = Skarm.addCommands(Commands);
@@ -88,7 +87,7 @@ class Bot {
 
         this.gameChanger = function () {
             if (this.game > Constants.GameState.MANUAL) {
-                this.client.User.setGame({ name: this.games[(++this.game) % this.games.length], type: 0 });
+                this.client.user?.setActivity({ name: this.games[(++this.game) % this.games.length], type: 0 });
             }
         }
 
@@ -105,14 +104,14 @@ class Bot {
     }
 
     // events
-    OnMessageDelete(message) {
+    OnMessageDelete(message: OmitPartialGroupDMChannel<Message<boolean>> | PartialMessage<boolean>) {
         let string = "";
         if (message) {
-            if (!message.author.bot) {
+            if (!message.author?.bot) {
                 if (!message) {
                     string = "<message not cached>";
                 } else {
-                    string = message.content + " by " + message.author.username;
+                    string = `${message.content} by ${message.author?.username}`;
                 }
                 fs.appendFile("../skarmData/deleted.txt", string + "\r\n", (err) => {
                     if (err) {
@@ -124,7 +123,7 @@ class Bot {
         }
     }
 
-    OnMessageReactionAdd(e) {
+    OnMessageReactionAdd(e: MessageReaction | PartialMessageReaction) {
         const UPVOTE = 0x2b06;
         const REDX = '\u274c';
 
@@ -168,21 +167,18 @@ class Bot {
         }
     }
 
-    OnMemberAdd(e) {
-        let guildData = Guilds.get(e.guild.id);
-        guildData.assignNewMemberRoles(e.member, e.guild, this.client.User).then(
-            () => {
-                guildData.roleCheck(e.member, guildData.expTable[e.member.id]);       // re-assign any leveled roles
-            }
-        )
-        guildData.notify(this.client, Constants.Notifications.MEMBER_JOIN, e);
+    async OnMemberAdd(member: GuildMember) {
+        let guildData = Guilds.get(member.guild.id);
+        await guildData.assignNewMemberRoles(member, member.guild, this.client.user);
+        guildData.roleCheck(member, guildData.expTable[member.id]);       // re-assign any leveled roles
+        guildData.notify(this.client, Constants.Notifications.MEMBER_JOIN, member);
         if (guildData.welcoming) {
             for (let channel in guildData.welcomes) {
                 let sms = guildData.welcomes[channel];
                 while (sms.indexOf("<newmember>") > -1) {
-                    sms = sms.replace("<newmember>", "<@" + e.member.id + ">");
+                    sms = sms.replace("<newmember>", `<@${member.id}>`);
                 }
-                Skarm.sendMessageDelay(this.client.Channels.get(channel), sms);
+                Skarm.sendMessageDelay(await this.client.channels.fetch(channel), sms);
             }
         }
     }
@@ -416,7 +412,7 @@ class Bot {
     }
 
     OnDirectMessage(message: OmitPartialGroupDMChannel<Message<boolean>>) {
-        if(!message.channel.isDMBased()) return;
+        if (!message.channel.isDMBased()) return;
         let userData = Users.get(message.author.id);
         let msg = message.content.toLowerCase();
 
@@ -440,10 +436,10 @@ class Bot {
             case "clear":
                 if (userData.stagedImage) {
                     userData.stagedImage = undefined;
-                    e.message.channel.sendMessage(`Cleared staged image.`);
+                    message.channel.send(`Cleared staged image.`);
                     return;
                 } else {
-                    e.message.channel.sendMessage(`Your profile did not have a staged image to clear.`);
+                    message.channel.send(`Your profile did not have a staged image to clear.`);
                     return;
                 }
                 break;
@@ -492,7 +488,7 @@ class Bot {
 
     OnPresenceUpdate(op: Presence | null, np: Presence | null) {
 
-        let proceed = (n) => {
+        let proceed = (n: number) => {
             if (Users.get(op?.user?.id).previousName) {
                 return Guilds.get(op?.guild?.id).notify(this.client, Constants.Notifications.NAME_CHANGE, op, np);
             }
@@ -733,8 +729,6 @@ class Bot {
         return fs.readFileSync(file).toString().split("\n").length;
     }
 }
-
-module.exports = Bot;
 
 function tempFunctions() {
     setPollMag();
