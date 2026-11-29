@@ -1,23 +1,22 @@
 // lead spaghetti chef: https://github.com/DragoniteSpam
-// secondary spaghetti chef: https://github.com/Master9000
+// secondary spaghetti chef: https://github.com/ArgoTheNaut
 "use strict";
 
 // don't touch this stuff - unless you want to, i guess
-const discordie = require("discordie");
-const fs = require("fs");
-const request = require("request");
-const { spawn } = require("child_process");
+
+import { Activity, Client, Events, 
+    GatewayIntentBits, Message, OmitPartialGroupDMChannel, PartialMessageReaction } from 'discord.js';
+import fs from "fs";
+import { spawn } from "child_process";
 // discord things
-const client = new discordie({autoReconnect:true});
-const events = discordie.Events;
 
 // we made these
-const Skarm = require("./javascript/skarm.js");
-const SkarmBot = require("./javascript/skarmbot.js");
-const Encrypt = require("./javascript/encryption.js");
-const Constants = require("./javascript/constants.js");
-const Users = require("./javascript/user.js");
-const Guilds = require("./javascript/guild.js");
+import Skarm from "./javascript/skarm.js";
+import SkarmBot from "./javascript/skarmbot.js";
+import Encrypt from "./javascript/encryption.js";
+import Users from "./javascript/user.js";
+import Guilds from "./javascript/guild.js";
+import { Constants } from './javascript/constants.js';
 
 // i'm in?
 let tokenPath = "../discord_prod_token.txt";
@@ -25,33 +24,41 @@ if(process.env["SKARM_MODE"] === "test") {
 	tokenPath = "../discord_test_token.txt";
 }
 const token = fs.readFileSync(tokenPath).toString().trim();
+console.log(`Attempting to connect with token from: ${tokenPath}`);
 
 // javascript
 String.prototype.replaceAll = function(search, replacement) {
     return this.replace(new RegExp(search, "g"), replacement);
 };
 
-Constants.initialize();
+const client = new Client({
+    intents: [
+        GatewayIntentBits.Guilds,
+        GatewayIntentBits.MessageContent,
+        GatewayIntentBits.GuildPresences,
+        GatewayIntentBits.GuildMessageReactions,
+    ]
+});
 
-console.log(`Attempting to connect with token from: ${tokenPath}`);
-client.connect({token: token});
+client.login(token);
+
 
 let uptimeController = {
 	connectTime:     0,
 	disconnectTime:  0
 };
 
-let bot;
+let bot: SkarmBot;
 
 // try to put all of the actual event code in skarmbot.js to keep this main
 // file clean
-client.Dispatcher.on(events.GATEWAY_READY, e => {
+client.on(Events.ClientReady, (e) => {
 	if (bot) {
 		uptimeController.connectTime = Date.now();
 		Skarm.log("Came back online after " + (uptimeController.connectTime - uptimeController.disconnectTime) / 1000 + " seconds down");
 		return;
 	}
-	Constants.initializeDynamics(client, process);
+	Constants.initializeDynamics(client);
 
 	let dataPuller = spawn('pwsh', [Constants.skarmRootPath + "pullData.ps1"]);
     let skarmVersion = undefined;
@@ -63,7 +70,7 @@ client.Dispatcher.on(events.GATEWAY_READY, e => {
 		Users.initialize(client);
 		Guilds.initialize(client);
 		bot = new SkarmBot(client, skarmVersion);
-		Skarm.log("Connected as " + client.User.username + ". Yippee!\n");
+		Skarm.log("Connected as " + client.user?.username + ". Yippee!\n");
 	});
 	dataPuller.stderr.on("data", (err) => {
 		console.error(err.toString());
@@ -79,7 +86,8 @@ client.Dispatcher.on(events.GATEWAY_READY, e => {
             skarmVersion = message.substring(message.indexOf(versionStartString) + versionStartString.length);
         }
 	});
-});
+	
+})
 
 client.Dispatcher.on(events.PRESENCE_UPDATE, e => {
 	if(bot)
