@@ -6,7 +6,7 @@
 
 import {
 	Activity, Client, Events,
-	GatewayIntentBits, Message, MessageReaction, OmitPartialGroupDMChannel, PartialMessage, PartialMessageReaction,
+	GatewayIntentBits, GuildBan, GuildMember, Message, MessageReaction, OmitPartialGroupDMChannel, PartialGuildMember, PartialMessage, PartialMessageReaction,
 	Presence
 } from 'discord.js';
 import fs from "fs";
@@ -121,30 +121,30 @@ client.on(Events.MessageReactionAdd, (e: MessageReaction | PartialMessageReactio
 		bot.OnMessageReactionAdd(e);
 });
 
-client.on(events.GUILD_MEMBER_ADD, e => {
+client.on(Events.GuildMemberAdd, (member: GuildMember) => {
 	if (bot)
-		bot.OnMemberAdd(e);
+		bot.OnMemberAdd(member);
 });
 
-client.on(events.GUILD_MEMBER_UPDATE, e => {
+client.on(Events.GuildMemberUpdate, (member: GuildMember | PartialGuildMember) => {
 	if (bot)
-		bot.OnMemberUpdate(e);
+		bot.OnMemberUpdate(member);
 });
 
-client.on(events.GUILD_MEMBER_REMOVE, e => {
+client.on(Events.GuildMemberRemove, (member: GuildMember | PartialGuildMember) => {
 	if (bot)
-		bot.OnMemberRemove(e);
+		bot.OnMemberRemove(member);
 });
 
 
-client.on(events.GUILD_BAN_ADD, e => {
+client.on(Events.GuildBanAdd, (ban: GuildBan) => {
 	if (bot)
-		bot.OnGuildBanAdd(e);
+		bot.OnGuildBanAdd(ban);
 });
 
-client.on(events.GUILD_BAN_REMOVE, e => {
+client.on(Events.GuildBanRemove, (ban: GuildBan) => {
 	if (bot)
-		bot.OnGuildBanRemove(e);
+		bot.OnGuildBanRemove(ban,);
 });
 
 
@@ -153,18 +153,19 @@ client.on(events.GUILD_BAN_REMOVE, e => {
 // Because of this, these packets may be expected to arrive out of order.
 // 20ms async period suggested for any channel state switching.
 
-client.on(events.VOICE_CHANNEL_JOIN, e => {
-	if (bot)
-		bot.OnVoiceChannelJoin(e);
+client.on(Events.VoiceStateUpdate, e => {
+	// todo: figure out what the new events are up to
+	// if (bot)
+		// bot.OnVoiceChannelJoin(e);
 });
 
-client.on(events.VOICE_CHANNEL_LEAVE, e => {
-	if (bot)
-		bot.OnVoiceChannelLeave(e);
+client.on(Events.VoiceServerUpdate, e => {
+	// if (bot)
+		// bot.OnVoiceChannelLeave(e);
 });
 
 
-client.on(events.DISCONNECTED, e => {
+client.on(Events.ShardDisconnect, e => {
 	console.error("Network Error: disconnected at " + (new Date()).toString());
 	uptimeController.disconnectTime = Date.now();
 });
