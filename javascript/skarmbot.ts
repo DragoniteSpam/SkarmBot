@@ -1,6 +1,6 @@
 "use strict";
 
-import { Client, Guild, GuildMember, Message, MessageReaction, OmitPartialGroupDMChannel, PartialMessage, PartialMessageReaction, Presence } from "discord.js";
+import { Client, Guild, GuildBan, GuildMember, Message, MessageReaction, OmitPartialGroupDMChannel, PartialGuildMember, PartialMessage, PartialMessageReaction, Presence } from "discord.js";
 
 // actual bot code goes here, because i want to try to only have bot.js
 // for delegating work on events
@@ -183,7 +183,8 @@ export class SkarmBot {
         }
     }
 
-    OnMemberUpdate(e) {
+    OnMemberUpdate(member: GuildMember | PartialGuildMember) {
+        // todo: rewrite
         if (e.rolesRemoved.length > 0) {
             let changes = "Roles removed for " + e.member.username + " in " + e.guild.name + ": ";
             for (let i in e.rolesRemoved) {
@@ -214,16 +215,16 @@ export class SkarmBot {
         }
     }
 
-    OnMemberRemove(e) {
-        Guilds.get(e.guild.id).notify(this.client, Constants.Notifications.MEMBER_LEAVE, e);
+    OnMemberRemove(member: GuildMember | PartialGuildMember) {
+        Guilds.get(member.guild.id).notify(this.client, Constants.Notifications.MEMBER_LEAVE, member);
     }
 
-    OnGuildBanAdd(e) {
-        Guilds.get(e.guild.id).notify(this.client, Constants.Notifications.BAN, e);
+    OnGuildBanAdd(ban: GuildBan) {
+        Guilds.get(ban.guild.id).notify(this.client, Constants.Notifications.BAN, ban);
     }
 
-    OnGuildBanRemove(e) {
-        Guilds.get(e.guild.id).notify(this.client, Constants.Notifications.BAN_REMOVE, e);
+    OnGuildBanRemove(ban: GuildBan) {
+        Guilds.get(ban.guild.id).notify(this.client, Constants.Notifications.BAN_REMOVE, ban);
     }
 
     OnVoiceChannelJoin(e) {
