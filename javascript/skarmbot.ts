@@ -15,7 +15,6 @@ import ComicsCollection from "./comics.js";
 import { spawn } from "child_process";
 import Permissions from "./permissions.js";
 
-import Users from "./user.js";
 import Guilds from "./guild.js";
 
 export class SkarmBot {
@@ -285,7 +284,7 @@ export class SkarmBot {
 
         this.checkForDeceptiveMarkdown(message, guildData);
 
-        this.summons(e);
+        this.summons(message);
 
         // in the event that we eventually add PM responses, it would probably
         // be a bad idea to try to execute the mayhem colors on it
@@ -612,8 +611,8 @@ export class SkarmBot {
     }
 
     //checks if anyone's summons are triggered by the message and sends them out
-    summons(e) {
-        let content = e.message.content.toLowerCase();
+    summons(message: OmitPartialGroupDMChannel<Message<boolean>>) {
+        let content = message.content.toLowerCase();
         for (let user in Users.users) {
             let userData = Users.get(user);
             for (let term in userData.summons) {     // look for the summons in the message
@@ -623,7 +622,7 @@ export class SkarmBot {
                             return;
                         }
                     }
-                    userData.attemptSummon(e, term);
+                    userData.attemptSummon(message, term);
                     break;
                 }
             }
@@ -631,8 +630,6 @@ export class SkarmBot {
     }
 
     // helpers
-
-
     isValidResponse(e) {
         let text = e.message.content.toLowerCase();
         return !(text.split(" ").length < this.minimumMessageReplyLength);

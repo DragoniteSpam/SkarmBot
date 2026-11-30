@@ -1,23 +1,25 @@
 "use strict";
-const fs = require("fs");
-const Encrypt = require("./encryption.js");
-const Skarm = require("./skarm.js");
-const Discordie = require("discordie");
-const Constants = require("./constants");
+
+import { Client, Message, OmitPartialGroupDMChannel } from "discord.js";
+
+import fs from "fs";
+import Encrypt from "./encryption.js";
+import Skarm from "./skarm.js";
+import { Constants } from "./constants.js";
 
 const userdb = "../skarmData/users.penguin";
 const USER_DIR = `../skarmData/users`;
 const SUMMON_COOLDOWN = 60000;
 
-const linkVariables = function (user) {
-    if (user.actionState === undefined) user.actionState = {};
-    if (user.ignoreSummons === undefined) user.ignoreSummons = {};
+const linkVariables = function (user: User) {
+    user.actionState ??= {};
+    user.ignoreSummons ??= {};
     user.birthdayAllowedGuilds ??= {};
     user.transcientActionStateData = {};    // clear on reboot
 }
 
-const linkFunctions = function (user) {
-    user.addSummon = function (term) {
+const linkFunctions = function (user: User) {
+    user.addSummon = function (term: string) {
         if (term in this.summons) {
             return false;
         }
@@ -26,7 +28,7 @@ const linkFunctions = function (user) {
         return true;
     }
 
-    user.ignoreSummon = function (term) {
+    user.ignoreSummon = function (term: string) {
         if (term in this.ignoreSummons) {
             return false;
         }
@@ -35,7 +37,7 @@ const linkFunctions = function (user) {
         return true;
     }
 
-    user.removeSummon = function (term) {
+    user.removeSummon = function (term: string) {
         let removedTerm = (term in this.summons) || (term in this.ignoreSummons);
         if (!removedTerm) {
             return false;
@@ -46,7 +48,7 @@ const linkFunctions = function (user) {
         return true;
     }
 
-    user.listSummons = function (v) {
+    user.listSummons = function (v: string) {
         v = v || "";
         let terms = [];
         for (let term in this.summons) {
@@ -57,7 +59,7 @@ const linkFunctions = function (user) {
         return terms.sort().join(", ");
     }
 
-    user.listIgnores = function (v) {
+    user.listIgnores = function (v: string) {
         v = v || "";
         let terms = [];
         for (let term in this.ignoreSummons) {
@@ -68,18 +70,19 @@ const linkFunctions = function (user) {
         return terms.sort().join(", ");
     }
 
-    user.attemptSummon = function (message, term) {
-        let userData = User.getData(this.id);
+    user.attemptSummon = async function (message: OmitPartialGroupDMChannel<Message<boolean>>, term: string) {
+        if (message.channel.isDMBased()) return;
+        let userData = await User.getData(this.id);
         // you must be in the same channel
-        if (!userData.memberOf(e.message.channel.guild_id)) {
+        if (!userData.memberOf(message.channel.guild.id)) {
             return;
         }
         // you can't summon yourself
-        if (e.message.author.id === this.id) {
+        if (message.author.id === this.id) {
             return;
         }
         // can't see summons in channels they can't view
-        if (!userData.can(Discordie.Permissions.Text.READ_MESSAGES, e.message.channel)) {
+        if (!userData.can(Discordie.Permissions.Text.READ_MESSAGES, message.channel)) {
             return;
         }
         // can't spam summons
@@ -90,28 +93,26 @@ const linkFunctions = function (user) {
         this.summonsLastTime = Date.now();
         userData.openDM().then(function (dm) {
             dm.sendMessage("There was a message that we think you'll be " +
-                "interested in!\n```" + e.message.content + "``` by **" +
-                e.message.author.username + "** in <#" + e.message.channel_id +
+                "interested in!\n```" + message.content + "``` by **" +
+                message.author.username + "** in <#" + message.channel.id +
                 "> (summon keyword: " + term + ")\n" +
                 `Direct message link: https://discord.com/channels/${e.message.guild.id}/${e.message.channel.id}/${e.message.id}`
             );
         });
     };
 
-    user.memberOf = function (guild) {
+    user.memberOf = async function (guild) {
         if (guild.id == null)
             return false;
-        if (User.client.Guilds.get(guild.id) == null)
+        let guildData = await User.client.guilds.fetch(guild.id);
+        if (guildData == null)
             return false;
-        return !!User.client.Users.get(this.id).memberOf(User.client.Guilds.get(guild.id));
+        let userData = await User.client.users.fetch(this.id);
+        return !!userData.memberOf(guildData);
     };
 
-    /**
-     * assumes that e has properties as follows: e.message.member.name
-     * @param e
-     */
-    user.getName = function (e) {
-        return (user.nickName || e.message.member.name);
+    user.getName = function (message: { member: { name: string; }; }) {
+        return (user.nickName || message.member.name);
     };
 
     /**
@@ -158,54 +159,74 @@ const linkFunctions = function (user) {
     }
 }
 
-class User {
-    constructor(id) {
+export class User {
+    static users: { [key: string]: User } = {};
+    static guilds = {};
+    static client: Client<boolean>;
+
+    id: string;
+    previousName?: string;
+    summons: { [key: string]: boolean };
+    ignoreSummons: { [key: string]: boolean };
+    summonsLastTime?: number;
+
+    /**
+     * A string of up to 32 characters for what skarm will refer to a user has should they choose to set it.  Does not affect log outputs.
+     * @type String
+     */
+    nickName?: string;
+
+    /**
+     * String representation of the user's birthday
+     * @type String "YYYY-MM-DD"
+     */
+    birthday?: string;
+
+    /**
+     * Guilds where the user has allowed their birthday to be announced
+     * key: guid, 
+     * value: bool - true=allowed, false=forbidden
+     */
+    birthdayAllowedGuilds: { [key: string]: boolean };
+
+    /**
+     * A collection of per-channel states that skarm should act off of for cross-message user interaction.
+     * Keys: channel ID
+     * Values: {
+     *     handler: anonymous handler function (Event e: MESSAGE_CREATE) => {}
+     *     timeout: self-destruct timeout if state is not acted upon within the duration given
+     * }
+     */
+    actionState: { [key: string]: { handler: any, timeout: any } };
+
+    /**
+     * Supporting data to enable action state behaviors
+     * keys: channel ID, 
+     * values: {anything} but only while action State exists in that channel
+    */
+    transcientActionStateData: { [key: string]: any };
+
+
+    constructor(id: string) {
         this.id = id;
 
+        // Describes the initial state of a new user
         this.previousName = undefined;
-
         this.summons = {};
-        this.summonsLastTime = null;
-
-        /**
-         * A string of up to 32 characters for what skarm will refer to a user has should they choose to set it.  Does not affect log outputs.
-         * @type String
-         */
+        this.ignoreSummons = {};
+        this.summonsLastTime = undefined;
         this.nickName = undefined;
-
-        /**
-         * String representation of the user's birthday
-         * @type String "YYYY-MM-DD"
-         */
         this.birthday = undefined;
-
-        /**
-         * Guilds where the user has allowed their birthday to be announced
-         * key: guid, 
-         * value: bool - true=allowed, false=forbidden
-         */
         this.birthdayAllowedGuilds = {};
-
-
-        /**
-         * A collection of per-channel states that skarm should act off of for cross-message user interaction.
-         * Keys: channel ID
-         * Values: {
-         *     handler: anonymous handler function (Event e: MESSAGE_CREATE) => {}
-         *     timeout: self-destruct timeout if state is not acted upon within the duration given
-         * }
-         */
         this.actionState = {};
-        this.transcientActionStateData = {};        // keys: channel ID, values: {anything} but only while action State exists in that channel
+        this.transcientActionStateData = {};
 
-        User.add(this);
-
+        linkVariables(this);
         linkFunctions(this);
+        User.add(this);
     }
 
-    static initialize(client) {
-        User.users = {};
-        User.guilds = {};
+    static initialize(client: Client<boolean>) {
         try {
             User.load();
             User.client = client;
@@ -214,30 +235,30 @@ class User {
         }
     }
 
-    static add(user) {
-        if (user in User.users) {
+    static add(user: User) {
+        if (user.id in User.users) {
             return false;
         }
         User.users[user.id] = user;
         return true;
     }
 
-    static remove(user) {
-        if (!(user in User.users)) {
+    static remove(user: User) {
+        if (!(user.id in User.users)) {
             return false;
         }
         delete User.users[user.id];
         return true;
     }
 
-    static get(id) {
+    static get(id: string) {
         if (User.users)
-            return User.users[id] ? User.users[id] : new User(id);
+            return User.users[id] || new User(id);
         return null;
     }
 
-    static getData(id) {
-        return User.client.Users.get(id);
+    static async getData(id: string) {
+        return await User.client.users.fetch(id);
     }
 
     static load() {
@@ -254,9 +275,9 @@ class User {
     static loadFromDebug() {
         try {
             fs.readFile("./debug/users.butt", function (err, data) {
-                data = data.toString();
+                let str = data.toString();
                 // console.log("Received data", data);
-                let _users = JSON.parse(data);
+                let _users = JSON.parse(str);
                 for (let u in _users) {
                     linkFunctions(_users[u]);
                     linkVariables(_users[u]);
@@ -303,5 +324,3 @@ class User {
         );
     }
 }
-
-module.exports = User;

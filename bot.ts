@@ -16,10 +16,10 @@ import { spawn } from "child_process";
 // we made these
 import Skarm from "./javascript/skarm.js";
 import Encrypt from "./javascript/encryption.js";
-import Users from "./javascript/user.js";
 import Guilds from "./javascript/guild.js";
 import { Constants } from './javascript/constants.js';
 import { SkarmBot } from './javascript/skarmbot.js';
+import { User } from './javascript/user.js';
 
 // i'm in?
 let tokenPath = "../discord_prod_token.txt";
@@ -70,7 +70,7 @@ client.on(Events.ClientReady, (e) => {
 		console.log("Pulled in skarmData.\nGit revision count: " + code);
 		skarmVersion ??= code;
 		console.log("Using version data: ", skarmVersion);
-		Users.initialize(client);
+		User.initialize(client);
 		Guilds.initialize(client);
 		bot = new SkarmBot(client, skarmVersion);
 		Skarm.log("Connected as " + client.user?.username + ". Yippee!\n");
