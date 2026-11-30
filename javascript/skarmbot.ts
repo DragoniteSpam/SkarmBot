@@ -78,9 +78,10 @@ export class SkarmBot {
         ];
         this.game = 0;
 
+        let tis = this;
         // timer30min: tasks skarm will perform once every half hour. Write additional scheduled tasks here.
         this.timer30min = setInterval(function () {
-            this.save(Constants.SaveCodes.DONOTHING);
+            tis.save(Constants.SaveCodes.DONOTHING);
         }.bind(this), 30 * Constants.Time.MINUTES);
 
         this.gameChanger = function () {
@@ -633,18 +634,6 @@ export class SkarmBot {
     isValidResponse(e) {
         let text = e.message.content.toLowerCase();
         return !(text.split(" ").length < this.minimumMessageReplyLength);
-    }
-
-    mentions(e, references) {
-        let text = e.message.content.toLowerCase();
-
-        for (let keyword of Object.keys(references)) {
-            if (text.includes(keyword)) {
-                return (Math.random() < references[keyword]);
-            }
-        }
-
-        return false;
     }
 
     /**
