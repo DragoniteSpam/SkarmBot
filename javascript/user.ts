@@ -68,7 +68,7 @@ const linkFunctions = function (user) {
         return terms.sort().join(", ");
     }
 
-    user.attemptSummon = function (e, term) {
+    user.attemptSummon = function (message, term) {
         let userData = User.getData(this.id);
         // you must be in the same channel
         if (!userData.memberOf(e.message.channel.guild_id)) {

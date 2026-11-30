@@ -160,6 +160,7 @@ client.on(Events.VoiceStateUpdate, e => {
 });
 
 client.on(Events.VoiceServerUpdate, e => {
+	// todo: figure out what the new events are up to
 	// if (bot)
 		// bot.OnVoiceChannelLeave(e);
 });

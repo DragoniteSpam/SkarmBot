@@ -6,13 +6,12 @@ import { Client, Guild, GuildBan, GuildMember, Message, MessageReaction, OmitPar
 // for delegating work on events
 import fs from "fs";
 
-import { ShantyCollection, Shanty } from "./shanties.js";
+import { ShantyCollection } from "./shanties.js";
 import Skarm from "./skarm.js";
 import { Constants } from "./constants.js";
 import Commands from "./commands.js";
 import Keywords from "./keywords.js";
 import ComicsCollection from "./comics.js";
-import Skinner from "./skinnerbox.js";
 import { spawn } from "child_process";
 import Permissions from "./permissions.js";
 
@@ -20,7 +19,7 @@ import Users from "./user.js";
 import Guilds from "./guild.js";
 
 export class SkarmBot {
-    version: string;
+    version: number;
 
     /**
      * Process ID - the unique identifier for this particular instance if multiple instances of skarmbot are running.
@@ -53,8 +52,8 @@ export class SkarmBot {
      * @param client: pointer to Discord library object used to access all discord data not supplied by the event skarm has to handle
      * @param version: the count of how many git commits skarm is currently sitting on.
      **/
-    constructor(client: Client, version: string) {
-        this.version = `${version}`;
+    constructor(client: Client, version: number) {
+        this.version = version;
 
         this.pid = Math.floor(Math.random() * Constants.processIdMax) << Constants.versionOffsetBits + this.version % Constants.versionOffsetBits;
 
@@ -279,11 +278,12 @@ export class SkarmBot {
         }
     }
 
-    OnGuildMessage(e) {
-        let userData = Users.get(e.message.author.id);
-        let guildData = Guilds.get(e.message.channel.guild.id);
+    OnGuildMessage(message: OmitPartialGroupDMChannel<Message<boolean>>) {
+        if (message.channel.isDMBased()) return;
+        let userData = Users.get(message.author.id);
+        let guildData = Guilds.get(message.channel.guild.id);
 
-        this.checkForDeceptiveMarkdown(e.message, guildData);
+        this.checkForDeceptiveMarkdown(message, guildData);
 
         this.summons(e);
 
@@ -654,9 +654,9 @@ export class SkarmBot {
      * Gives skarm the order to save all guild, user, and ComicsCollection data
      * @param saveCode specifying the behavior of the save from Constants.SaveCodes
      */
-    save(saveCode) {
+    save(saveCode: number) {
         if (saveCode === Constants.SaveCodes.NOSAVE) {
-            this.client.disconnect();
+            this.client.destroy();
             process.exit(Constants.SaveCodes.NOSAVE);
         }
 
@@ -687,7 +687,7 @@ export class SkarmBot {
             if (saveCode === undefined)
                 return;
             setTimeout(() => {
-                this.client.disconnect();
+                this.client.destroy();
                 process.exit(saveCode);
             }, 2000);
         });
@@ -710,7 +710,7 @@ export class SkarmBot {
         return this.getSpaghettiAt(".");
     }
 
-    getSpaghettiAt(basePath) {
+    getSpaghettiAt(basePath: string) {
         let localSum = 0;
         let files = fs.readdirSync(basePath).map(f => `${basePath}/${f}`);
         for (let file of files) {
@@ -726,30 +726,11 @@ export class SkarmBot {
         return localSum;
     }
 
-    lineCount(file) {
+    lineCount(file: string) {
         return fs.readFileSync(file).toString().split("\n").length;
     }
 }
 
 function tempFunctions() {
-    setPollMag();
-}
 
-function setPollMag() {
-    setInterval(pollMag, Constants.Time.HOURS * 8);
-    pollMag();
-}
-
-async function pollMag() {
-    if (Date.now() >= 1767225600000) return; // stop when its too late
-    let url = "https://super2026.reg.magfest.org/preregistration/form";
-    let res = await fetch(url);
-    let text = await res.text();
-
-    if (text.includes("sold out.")) {
-        Skarm.sendMessage("1435440389816320121", "still sold out...");
-    } else {
-        await Skarm.sendMessageDelay("1435440389816320121", `<@&1435440670113271840> A different screen has appeared! ${url}`);
-        await Skarm.sendMessageDelay("1435440389816320121", `${text.substring(0, 1990)}`);
-    }
 }
