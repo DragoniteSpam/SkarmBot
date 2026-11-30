@@ -416,10 +416,8 @@ ${message}
      * @return array of objects
      */
     static parseCSV(data) {
-        while (data.includes('"')) {
-            data = data.replaceAll('"', '');
-            data = data.replaceAll('\r', '');
-        }
+        data = data.replace(/"/gm, '');
+        data = data.replace(/\r/gm, '');
         let lines = data.split('\n');
 
         let parsedData = [];
@@ -445,7 +443,7 @@ ${message}
          */
         insertLeft: function (message, layers) {
             let indexes = [];
-            let temp = message.replaceAll(Constants.Lightsabers.Hilts.Left, "_");
+            let temp = message.replace(new RegExp(Constants.Lightsabers.Hilts.Left, "g"), "_");
             for (let i = 0; i < temp.length; i++) {
                 if (temp[i] === "_") {
                     indexes.push(i);
@@ -456,7 +454,7 @@ ${message}
                 temp = temp.substring(0, modificationIndex) +
                     Skarm.getRandomMapVal(Constants.Lightsabers.Left) +
                     temp.substring(modificationIndex + 1);
-                temp = temp.replaceAll("_", Constants.Lightsabers.Hilts.Left);
+                temp = temp.replace(/\_/gm, Constants.Lightsabers.Hilts.Left);
                 if (indexes.length > 2 && layers) {
                     //Skarm.spam("More than 2 indexes of saber.  Recursing...");
                     return Skarm.lightsaber.insertLeft(temp, --layers);
@@ -473,7 +471,7 @@ ${message}
          */
         insertRight: function (message, layers) {
             let indexes = [];
-            let temp = message.replaceAll(Constants.Lightsabers.Hilts.Right, "_");
+            let temp = message.replace(new RegExp(Constants.Lightsabers.Hilts.Right, 'g'), "_");
             for (let i = 0; i < temp.length; i++) {
                 if (temp[i] === "_") {
                     indexes.push(i);
@@ -485,7 +483,7 @@ ${message}
                 temp = temp.substring(0, modificationIndex) +
                     Skarm.getRandomMapVal(Constants.Lightsabers.Right) +
                     temp.substring(modificationIndex + 1);
-                temp = temp.replaceAll("_", Constants.Lightsabers.Hilts.Right);
+                temp = temp.replace(/\_/gm, Constants.Lightsabers.Hilts.Right);
                 if (indexes.length > 2 && layers) {
                     //Skarm.spam("More than 2 indexes of saber.  Recursing...");
                     return Skarm.lightsaber.insertRight(temp, --layers);
@@ -688,7 +686,7 @@ ${message}
             // '\\' : '\\\\',
         };
         for (let r in replacements) {
-            text = text.replaceAll(r, replacements[r]);
+            text = text.replace(new RegExp(r, 'gm'), replacements[r]);
         }
         return text;
     }

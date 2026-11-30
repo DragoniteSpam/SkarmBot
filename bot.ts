@@ -29,11 +29,6 @@ if (process.env["SKARM_MODE"] === "test") {
 const token = fs.readFileSync(tokenPath).toString().trim();
 console.log(`Attempting to connect with token from: ${tokenPath}`);
 
-// javascript
-String.prototype.replaceAll = function (search, replacement) {
-	return this.replace(new RegExp(search, "g"), replacement);
-};
-
 const client = new Client({
 	intents: [
 		GatewayIntentBits.Guilds,
@@ -81,7 +76,7 @@ client.on(Events.ClientReady, (e) => {
 	dataPuller.stdout.on("data", (message) => {
 		message = message.toString();
 		if (message.length > 1) {	//if this minimum isn't included, extra new lines get added between each printed line
-			console.log(message.replaceAll("\n", "").replaceAll("\r", ""));
+			console.log(message.replace(/[\r\n]/gm, ""));
 		}
 
 		let versionStartString = "Version: ";
@@ -156,13 +151,13 @@ client.on(Events.GuildBanRemove, (ban: GuildBan) => {
 client.on(Events.VoiceStateUpdate, e => {
 	// todo: figure out what the new events are up to
 	// if (bot)
-		// bot.OnVoiceChannelJoin(e);
+	// bot.OnVoiceChannelJoin(e);
 });
 
 client.on(Events.VoiceServerUpdate, e => {
 	// todo: figure out what the new events are up to
 	// if (bot)
-		// bot.OnVoiceChannelLeave(e);
+	// bot.OnVoiceChannelLeave(e);
 });
 
 

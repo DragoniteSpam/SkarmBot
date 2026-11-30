@@ -16,6 +16,7 @@ import { spawn } from "child_process";
 import Permissions from "./permissions.js";
 
 import Guilds from "./guild.js";
+import { User } from "./user.js";
 
 export class SkarmBot {
     version: number;
@@ -614,8 +615,9 @@ export class SkarmBot {
     //checks if anyone's summons are triggered by the message and sends them out
     summons(message: OmitPartialGroupDMChannel<Message<boolean>>) {
         let content = message.content.toLowerCase();
-        for (let user in Users.users) {
-            let userData = Users.get(user);
+        for (let user in User.users) {
+            let userData = User.get(user);
+            if(!userData) continue; // should never happen at runtime
             for (let term in userData.summons) {     // look for the summons in the message
                 if (content.includes(term)) {
                     for (let ignoreTerm in userData.ignoreSummons) {  // make sure there's no ignore terms in the message

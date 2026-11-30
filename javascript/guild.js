@@ -404,7 +404,7 @@ const linkFunctions = function (guild) {
 
     guild.updateActivity = function (e) {
         let day = Date.now();
-        let wordCount = e.message.content.replaceAll("  ", " ").replaceAll("\r\n", "\n").replaceAll("\n\n", "\n").replaceAll("\n", " ").split(" ").length;
+        let wordCount = e.message.content.replace(/ {2,}/g, " ").replace(/\r/g, "\n").replace(/\n+/g, "\n").replace(/\n/g, " ").split(" ").length;
         day -= day % (24 * 60 * 60 * 1000);
         if (e.message.author.id in guild.flexActivityTable) {
             let memberActivityObject = guild.flexActivityTable[e.message.author.id];
@@ -572,7 +572,7 @@ const linkFunctions = function (guild) {
     };
 
     guild.queueMessage = function (channel, message, tts, object) {
-        if (message.replaceAll("\r", "").length === 0 && !object) return;        // don't enqueue empty messages -- no message and no object
+        if (message.replace(/\r/gm, "").length === 0 && !object) return;        // don't enqueue empty messages -- no message and no object
         if (!this.channelBuffer) {
             this.channelBuffer = {};
         }
