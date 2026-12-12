@@ -123,7 +123,7 @@ export class SkarmBot {
         }
     }
 
-    OnMessageReactionAdd(e: MessageReaction | PartialMessageReaction) {
+    async OnMessageReactionAdd(e: MessageReaction | PartialMessageReaction) {
         const UPVOTE = 0x2b06;
         const REDX = '\u274c';
 
@@ -138,31 +138,22 @@ export class SkarmBot {
         const REQUIRED_UPVOTES = guildData.channelsPinUpvotes[e.message.channel.id];
 
         if (e.message.id in this.toBeDeletedCache) {
-            for (let i in e.message.reactions) {
-                let reaction = e.message.reactions[i];
-                //Skarm.log(JSON.stringify(reaction));
-                if (reaction.emoji.name === REDX) {
-                    if (this.toBeDeletedCache[e.message.id].self) {
-                        this.toBeDeletedCache[e.message.id].self = true;
-                    } else {
-                        if (this.toBeDeletedCache[e.message.id].senderID === e.user.id || guildData.hasPermissions(e.user, Permissions.MOD)) {
-                            clearTimeout(this.toBeDeletedCache[e.message.id].timeout);
-                            e.message.delete();
-                            delete this.toBeDeletedCache[e.message.id];
-                        }
-                    }
-                }
+            let cache = this.toBeDeletedCache[e.message.id];
+            let thoseWhoReacted = await e.message.reactions.resolve(REDX)?.users?.fetch();
+            let authorizedUser = thoseWhoReacted?.find((user, key) => cache.senderID === user.id || guildData.hasPermissions(user, Permissions.MOD));
+            if (authorizedUser) {
+                clearTimeout(this.toBeDeletedCache[e.message.id].timeout);
+                e.message.delete();
+                delete this.toBeDeletedCache[e.message.id];
             }
         }
 
         if (e.message !== null && !e.message.pinned && REQUIRED_UPVOTES) {
             let upvotes = 0;
-            for (let i in e.message.reactions) {
-                let reaction = e.message.reactions[i];
-                if (reaction.emoji.name.charCodeAt(0) === UPVOTE && ++upvotes === REQUIRED_UPVOTES) {
-                    e.message.pin().catch(_ => { console.log('Failed to pin'); });
-                    break;
-                }
+            let reaction = await e.message.reactions.resolve(`${UPVOTE}`)?.users.fetch();
+            reaction?.forEach((user, key, map) => upvotes++);
+            if (upvotes === REQUIRED_UPVOTES) {
+                e.message.pin().catch(_ => { console.log('Failed to pin'); });
             }
         }
     }
@@ -617,7 +608,7 @@ export class SkarmBot {
         let content = message.content.toLowerCase();
         for (let user in User.users) {
             let userData = User.get(user);
-            if(!userData) continue; // should never happen at runtime
+            if (!userData) continue; // should never happen at runtime
             for (let term in userData.summons) {     // look for the summons in the message
                 if (content.includes(term)) {
                     for (let ignoreTerm in userData.ignoreSummons) {  // make sure there's no ignore terms in the message
