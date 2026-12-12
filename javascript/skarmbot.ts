@@ -215,7 +215,7 @@ export class SkarmBot {
         if (oldState.channelId && !newState.channelId)
             Guilds.get(newState.guild.id).notify(this.client, Constants.Notifications.VOICE_LEAVE, { oldState, newState });
         // switch
-        if (oldState.channelId && newState.channelId)
+        if (oldState.channelId !== newState.channelId)
             Guilds.get(newState.guild.id).notify(this.client, Constants.Notifications.VOICE_SWITCH, { oldState, newState });
     }
 
