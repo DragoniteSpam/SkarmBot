@@ -174,35 +174,24 @@ export class SkarmBot {
         }
     }
 
-    OnMemberUpdate(member: GuildMember | PartialGuildMember) {
+    OnMemberUpdate(oldMember: GuildMember | PartialGuildMember, newMember: GuildMember) {
+        let addedRoles = newMember.roles.cache.filter(role => !oldMember.roles.cache.has(role.id));
+        let removedRoles = oldMember.roles.cache.filter(role => !newMember.roles.cache.has(role.id));
+
         // todo: rewrite
-        if (e.rolesRemoved.length > 0) {
-            let changes = "Roles removed for " + e.member.username + " in " + e.guild.name + ": ";
-            for (let i in e.rolesRemoved) {
-                changes += e.rolesRemoved[i].name;
-                if (i < e.rolesRemoved.length - 1) {
-                    changes += ", ";
-                }
-            }
+        if (removedRoles.size > 0) {
+            let changes = "Roles removed for " + newMember.user.username + " in " + newMember.guild.name + ": ";
+            changes += removedRoles.map(role => role.name).join(", ");
             Skarm.spam(changes);
         }
         if (e.rolesAdded.length > 0) {
-            let changes = "Roles added for " + e.member.username + " in " + e.guild.name + ": ";
-            for (let i in e.rolesAdded) {
-                changes += e.rolesAdded[i].name;
-                if (i < e.rolesAdded.length - 1) {
-                    changes += ", ";
-                }
-            }
+            let changes = `Roles added for ${newMember.user.username} in ${newMember.guild.name}: `;
+            changes += addedRoles.map(role => role.name).join(", ");
             Skarm.spam(changes);
         }
-        if (e.member) {
-            if (e.previousNick !== e.member.nick) {
-                Guilds.get(e.guild.id).notify(this.client, Constants.Notifications.NICK_CHANGE, e);
-            }
-        } else {
-            Skarm.spam(Constants.Moms.MASTER.mention);
-            Skarm.spam(JSON.stringify(e));
+
+        if (oldMember.nickname !== newMember.nickname) {
+            Guilds.get(newMember.guild.id).notify(this.client, Constants.Notifications.NICK_CHANGE, {oldMember, newMember});
         }
     }
 

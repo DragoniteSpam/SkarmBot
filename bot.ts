@@ -32,6 +32,7 @@ console.log(`Attempting to connect with token from: ${tokenPath}`);
 const client = new Client({
 	intents: [
 		GatewayIntentBits.Guilds,
+	    GatewayIntentBits.GuildMembers,
 		GatewayIntentBits.MessageContent,
 		GatewayIntentBits.GuildPresences,
 		GatewayIntentBits.GuildMessageReactions,
@@ -121,9 +122,9 @@ client.on(Events.GuildMemberAdd, (member: GuildMember) => {
 		bot.OnMemberAdd(member);
 });
 
-client.on(Events.GuildMemberUpdate, (member: GuildMember | PartialGuildMember) => {
+client.on(Events.GuildMemberUpdate, (oldMember, newMember) => {
 	if (bot)
-		bot.OnMemberUpdate(member);
+		bot.OnMemberUpdate(oldMember, newMember);
 });
 
 client.on(Events.GuildMemberRemove, (member: GuildMember | PartialGuildMember) => {
