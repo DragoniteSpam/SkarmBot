@@ -3,7 +3,7 @@
 import { Client, Message, OmitPartialGroupDMChannel } from "discord.js";
 
 import fs from "fs";
-import Encrypt from "./encryption.js";
+import {Encrypt} from "./encryption.js";
 import Skarm from "./skarm.js";
 import { Constants } from "./constants.js";
 
@@ -116,7 +116,7 @@ export class User {
     }
 
     static load() {
-        Encrypt.read(userdb, function (data: string, filename: any) {
+        Encrypt.read(userdb, (data: string) => {
             let records = JSON.parse(data);
             for (let u in records) {
                 let user = User.fromJson(records[u]);

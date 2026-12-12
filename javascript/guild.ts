@@ -4,7 +4,7 @@ import { Client } from "discord.js";
 import { readFile, writeFile } from "fs";
 
 const fs = require("fs");
-const Encrypt = require("./encryption.js");
+import { Encrypt } from "./encryption.js";
 const Skarm = require("./skarm.js");
 const Constants = require("./constants.js");
 const Permissions = require("./permissions.js");
@@ -1092,7 +1092,7 @@ export class Guild {
     static async load() {
         return new Promise((res, rej) => {
             try {
-                Encrypt.read(guilddb, function (data, filename) {
+                Encrypt.read(guilddb, (data) => {
                     Guild.guilds = JSON.parse(data);
                     for (let g in Guild.guilds) {
                         linkVariables(Guild.guilds[g]);
