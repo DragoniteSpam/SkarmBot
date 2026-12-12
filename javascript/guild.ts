@@ -1,4 +1,8 @@
 "use strict";
+
+import { Client } from "discord.js";
+import { readFile, writeFile } from "fs";
+
 const fs = require("fs");
 const Encrypt = require("./encryption.js");
 const Skarm = require("./skarm.js");
@@ -25,19 +29,19 @@ const MIN_LINES = 40;
 
 let defaultLines = ["please stand by"];
 
-let messageIsAction = function (message) {
+let messageIsAction = function (message: string) {
     if (message.startsWith("_") && message.endsWith("_")) return true;
     if (message.startsWith("*") && message.endsWith("*")) return true;
     return false;
 };
 
-fs.readFile("data/dynamicQuotes/dna/quotes.txt", function (err, data) {
+readFile("data/dynamicQuotes/dna/quotes.txt", function (err, data) {
     defaultLines = data.toString().split("\n");
 });
 
 // I'm not a fan of this, but if you load an older version of an object it
 // won't contain new variables that you might have added
-const linkVariables = function (guild) {
+const linkVariables = function (guild: Guild) {
     if (guild.lines === undefined) guild.lines = {};
     if (guild.actions === undefined) guild.actions = {};
     if (guild.mayhemRoles === undefined) guild.mayhemRoles = {};
@@ -51,9 +55,6 @@ const linkVariables = function (guild) {
         ASYNC_HANDLER: {},
     };
     if (guild.notificationChannels.ASYNC_HANDLER === undefined) guild.notificationChannels.ASYNC_HANDLER = {};
-
-    // this property no longer exists after 2.56.1280
-    if (guild.activityTable) delete guild["activityTable"];
 
     guild.flexActivityTable ??= {};
 
@@ -846,7 +847,7 @@ const linkFunctions = function (guild) {
         Skarm.STDERR(`UNKNOWN NOTIFICATION ${notification}`);
     };
 
-    guild.toggleHiddenChannel = function (channelID) {
+    guild.toggleHiddenChannel = function (channelID: string) {
         this.hiddenChannels[channelID] = !this.hiddenChannels[channelID];
         return this.hiddenChannels[channelID];
     };
@@ -863,8 +864,131 @@ const linkFunctions = function (guild) {
     }
 }
 
-class Guild {
-    constructor(id) {
+export class Guild {
+    static client: Client<boolean>;
+    static guilds: { [key: string]: Guild };
+
+    id: string;
+    mayhemRoles: {};
+    lines: {};
+    actions: {};
+    channelsPinUpvotes: {};
+
+    /**
+     * Channels which will be ignored by parrot and other later responses in the message creation reaction sequence
+     * @type {[key: channelID(string)] boolean}
+     */
+    hiddenChannels: { [key: string]: boolean };
+
+    rolesTable: {};
+    roleStack: boolean;
+    /**
+     * A hashmap with an arbitrarily large collection of keys being guild member
+     * GUIDs and values for each key being of the following format:
+     * {
+     *  exp: 0 (default)
+     *  level: 0 (default)
+     *  nextLevelEXP: 0
+     *  lastMessage: Date.now() (default initialized when user entry in table is created)
+     * }
+     */
+    expTable: {
+        [key: string]: {
+            exp: number;
+            level: number;
+            nextLevelEXP: 0,
+            lastMessage: number,
+        }
+    };
+    boostTable: {};
+    moderators: {};
+    announcesLevels: boolean;
+    aliases: {};
+
+    /**
+     *
+     *  All properties should update per-message.  All days older than a year should be purged from the days hashtable.
+     * {userID:String ->
+     *      // A collection of the count of how many words and messages were sent for a given day for a given user.
+     *      days:{
+     *          date:Long (floored to GMT day)-> {
+     *              wordCount:Int,
+     *              messageCount:Int
+     *          }
+     *      },
+     *      totalMessageCount:Int,
+     *      totalWordCount:Int
+     *  }
+     *
+     */
+
+    flexActivityTable: {
+        [key: string]: {
+            days: {
+                [key: number]: {
+                    wordCount: number,
+                    messageCount: number,
+                }
+            },
+            totalMessageCount: number,
+            totalWordCount: number,
+        }
+    };
+
+    /**
+     * Experience gain buffing roles
+     * @Key: guild role by ID
+     * Value: {
+     * @Value1:    baseBuff        (exp / message base)
+     * @Value2:    bonusBuff       (exp / message potential bonus at random)
+     * @Value3:    cooldownBuff    (time interval between messages being eligible for EXP)
+     * @Value4:    luckBuff        (probability of getting a roll closer to 1 than 0)
+     * }
+     *
+     */
+    expBuffRoles: {
+        [key: string]: {
+            baseBuff: number,
+            bonusBuff: number,
+            cooldownBuff: number,
+            luckBuff: number,
+        }
+    };
+    channelBuffer: {};
+
+    /**
+     * The collection of channels which have been opted by the moderators to receive various notifications:
+     * The contents of each inner object are of the form {channel:String -> timestamp:Float}
+     * timestamp correlates to when the value was added to the hashset.
+     */
+    notificationChannels: {
+        /**
+         * set of channels which receive name change notifications in this guild.
+         * @type{channel:String -> timestamp:Float}
+         */
+        NAME_CHANGE: {};
+        /**
+         * set of channels which receive ban notifications in this guild.
+         * @type{channel:String -> timestamp:Float}
+         */
+        BAN: {};
+        /**
+         * set of channels which receive voice channel activity notifications in this guild.
+         * @type{channel:String -> timestamp:Float}
+         */
+        VOICE_CHANNEL: {}; ASYNC_HANDLER: {};
+        /**
+         * set of channels which receive member join and leave notifications in this guild.
+         * @type{channel:String -> timestamp:Float}
+         */
+        MEMBER_JOIN_LEAVE: {};
+    };
+    serverJoinRoles: {};
+    selfAssignedRoles: {};
+    welcoming: boolean;
+    welcomes: {};
+    lastSendLine: undefined;
+    constructor(id: string) {
         this.id = id;
         if (id === null) {
             Skarm.logError("Attempted to create guild with null ID");
@@ -876,25 +1000,10 @@ class Guild {
         this.actions = {};
         this.channelsPinUpvotes = {};
 
-        /**
-         * Channels which will be ignored by parrot and other later responses in the message creation reaction sequence
-         * @type {{channelID -> boolean}}
-         */
         this.hiddenChannels = {};
 
         this.rolesTable = {};
         this.roleStack = false;
-
-        /**
-         * A hashmap with an arbitrarily large collection of keys being guild member
-         * GUIDs and values for each key being of the following format:
-         * {
-         *  exp: 0 (default)
-         *  level: 0 (default)
-         *  nextLevelEXP: 0
-         *  lastMessage: Date.now() (default initialized when user entry in table is created)
-         * }
-         */
         this.expTable = {};
 
         this.boostTable = {};
@@ -903,68 +1012,16 @@ class Guild {
 
         this.aliases = {};  //Other names that skarm will respond to, changed through the Alias command
 
-        /**
-         *
-         *  All properties should update per-message.  All days older than a year should be purged from the days hashtable.
-         * {userID:String ->
-         *      // A collection of the count of how many words and messages were sent for a given day for a given user.
-         *      days:{
-         *          date:Long (floored to GMT day)-> {
-         *              wordCount:Int,
-         *              messageCount:Int
-         *          }
-         *      },
-         *      totalMessageCount:Int,
-         *      totalWordCount:Int
-         *  }
-         *
-         */
         this.flexActivityTable = {};
 
-        /**
-         * Experience gain buffing roles
-         * @Key: guild role by ID
-         * Value: {
-         * @Value1:    baseBuff        (exp / message base)
-         * @Value2:    bonusBuff       (exp / message potential bonus at random)
-         * @Value3:    cooldownBuff    (time interval between messages being eligible for EXP)
-         * @Value4:    luckBuff        (probability of getting a roll closer to 1 than 0)
-         * }
-         *
-         */
         this.expBuffRoles = {};
 
         this.channelBuffer = {};
-        /**
-         * The collection of channels which have been opted by the moderators to receive various notifications:
-         * The contents of each inner object are of the form {channel:String -> timestamp:Float}
-         * timestamp correlates to when the value was added to the hashset.
-         * @type {{NAME_CHANGE: {}, KICK_BAN: {}, VOICE_CHANNEL: {}, MEMBER_LEAVE: {}}}
-         */
         this.notificationChannels = {
-            /**
-             * set of channels which receive name change notifications in this guild.
-             * @type{channel:String -> timestamp:Float}
-             */
             NAME_CHANGE: {},
-
-            /**
-             * set of channels which receive ban notifications in this guild.
-             * @type{channel:String -> timestamp:Float}
-             */
             BAN: {},
-
-            /**
-             * set of channels which receive voice channel activity notifications in this guild.
-             * @type{channel:String -> timestamp:Float}
-             */
             VOICE_CHANNEL: {},
             ASYNC_HANDLER: {},
-
-            /**
-             * set of channels which receive member join and leave notifications in this guild.
-             * @type{channel:String -> timestamp:Float}
-             */
             MEMBER_JOIN_LEAVE: {},
         };
 
@@ -998,7 +1055,7 @@ class Guild {
         linkFunctions(this);
     }
 
-    static async initialize(client) {
+    static async initialize(client: Client<boolean>) {
         Guild.guilds = {};
         try {
             await Guild.load();
@@ -1008,15 +1065,15 @@ class Guild {
         }
     }
 
-    static add(guild) {
-        if (guild in Guild.guilds) {
+    static add(guild: Guild) {
+        if (guild.id in Guild.guilds) {
             return false;
         }
         Guild.guilds[guild.id] = guild;
         return true;
     }
 
-    static remove(guild) {
+    static remove(guild: Guild) {
         if (!(guild.id in Guild.guilds)) {
             return false;
         }
@@ -1024,12 +1081,12 @@ class Guild {
         return true;
     }
 
-    static get(id) {
+    static get(id: string) {
         return Guild.guilds[id] ? Guild.guilds[id] : new Guild(id);
     }
 
-    static getData(id) {
-        return Guild.client.Guilds.get(id);
+    static async getData(id: string) {
+        return await Guild.client.guilds.fetch(id);
     }
 
     static async load() {
@@ -1042,7 +1099,7 @@ class Guild {
                         linkFunctions(Guild.guilds[g]);
                     }
                     console.log(`[Guilds] Initialized ${Object.keys(Guild.guilds).length} Guilds`);
-                    res();
+                    res(true);
                 });
             } catch (error) {
                 rej(error);
@@ -1072,7 +1129,7 @@ class Guild {
     }
 
     static saveDebug() {
-        fs.writeFile("debug/guilds.butt",
+        writeFile("debug/guilds.butt",
             JSON.stringify(Guild.guilds, null, 3),
             "utf8",
             function (err) {
@@ -1081,5 +1138,3 @@ class Guild {
         );
     }
 }
-
-module.exports = Guild;
