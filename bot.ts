@@ -32,7 +32,8 @@ console.log(`Attempting to connect with token from: ${tokenPath}`);
 const client = new Client({
 	intents: [
 		GatewayIntentBits.Guilds,
-	    GatewayIntentBits.GuildMembers,
+		GatewayIntentBits.GuildMembers,
+		GatewayIntentBits.GuildVoiceStates,
 		GatewayIntentBits.MessageContent,
 		GatewayIntentBits.GuildPresences,
 		GatewayIntentBits.GuildMessageReactions,
@@ -149,16 +150,15 @@ client.on(Events.GuildBanRemove, (ban: GuildBan) => {
 // Because of this, these packets may be expected to arrive out of order.
 // 20ms async period suggested for any channel state switching.
 
-client.on(Events.VoiceStateUpdate, e => {
+client.on(Events.VoiceStateUpdate, (oldState, newState) => {
 	// todo: figure out what the new events are up to
-	// if (bot)
-	// bot.OnVoiceChannelJoin(e);
+	if (bot)
+		bot.OnVoiceStateUpdate(oldState, newState);
 });
 
+
 client.on(Events.VoiceServerUpdate, e => {
-	// todo: figure out what the new events are up to
-	// if (bot)
-	// bot.OnVoiceChannelLeave(e);
+	// used for having the bot actively broadcast/listen to audio
 });
 
 

@@ -99,9 +99,7 @@ export class User {
     }
 
     static get(id: string) {
-        if (User.users)
-            return User.users[id] || new User(id);
-        return null;
+        return User?.users[id] || new User(id);
     }
 
     static async getData(id: string) {

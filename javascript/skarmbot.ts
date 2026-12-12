@@ -1,6 +1,6 @@
 "use strict";
 
-import { Client, Guild, GuildBan, GuildMember, Message, MessageReaction, OmitPartialGroupDMChannel, PartialGuildMember, PartialMessage, PartialMessageReaction, Presence } from "discord.js";
+import { Client, Guild, GuildBan, GuildMember, Message, MessageReaction, OmitPartialGroupDMChannel, PartialGuildMember, PartialMessage, PartialMessageReaction, Presence, VoiceState } from "discord.js";
 
 // actual bot code goes here, because i want to try to only have bot.js
 // for delegating work on events
@@ -191,7 +191,7 @@ export class SkarmBot {
         }
 
         if (oldMember.nickname !== newMember.nickname) {
-            Guilds.get(newMember.guild.id).notify(this.client, Constants.Notifications.NICK_CHANGE, {oldMember, newMember});
+            Guilds.get(newMember.guild.id).notify(this.client, Constants.Notifications.NICK_CHANGE, { oldMember, newMember });
         }
     }
 
@@ -207,18 +207,16 @@ export class SkarmBot {
         Guilds.get(ban.guild.id).notify(this.client, Constants.Notifications.BAN_REMOVE, ban);
     }
 
-    OnVoiceChannelJoin(e) {
-        //console.log("Voice join event: "+JSON.stringify(e));
-        Guilds.get(e.guildId).notify(this.client, Constants.Notifications.VOICE_JOIN, e);
-    }
-
-    OnVoiceChannelLeave(e) {
-        //timeout exists to test async condition in which join event arrives first.
-        // This will likely only ever arrive first under congested network traffic conditions
-        //setTimeout(() => {}, 20);
-        //console.log("Voice leave event: " + JSON.stringify(e));
-        Guilds.get(e.guildId).notify(this.client, Constants.Notifications.VOICE_LEAVE, e);
-
+    OnVoiceStateUpdate(oldState: VoiceState, newState: VoiceState) {
+        // join
+        if (!oldState.channelId && newState.channelId)
+            Guilds.get(newState.guild.id).notify(this.client, Constants.Notifications.VOICE_JOIN, { oldState, newState });
+        // leave
+        if (oldState.channelId && !newState.channelId)
+            Guilds.get(newState.guild.id).notify(this.client, Constants.Notifications.VOICE_LEAVE, { oldState, newState });
+        // switch
+        if (oldState.channelId && newState.channelId)
+            Guilds.get(newState.guild.id).notify(this.client, Constants.Notifications.VOICE_SWITCH, { oldState, newState });
     }
 
     OnMessageCreate(message: OmitPartialGroupDMChannel<Message<boolean>>) {
@@ -261,7 +259,7 @@ export class SkarmBot {
 
     OnGuildMessage(message: OmitPartialGroupDMChannel<Message<boolean>>) {
         if (message.channel.isDMBased()) return;
-        let userData = Users.get(message.author.id);
+        let userData = User.get(message.author.id);
         let guildData = Guilds.get(message.channel.guild.id);
 
         this.checkForDeceptiveMarkdown(message, guildData);
@@ -270,30 +268,30 @@ export class SkarmBot {
 
         // in the event that we eventually add PM responses, it would probably
         // be a bad idea to try to execute the mayhem colors on it
-        guildData.onMessage(e, this);
+        guildData.onMessage(message, this);
 
         // now we can start doing stuff
-        let author = e.message.author;
-        let text = e.message.content.toLowerCase();
+        let author = message.author;
+        let text = message.content.toLowerCase();
         let first = text.split(" ")[0];
 
         // zero-length messages are usually pins
         if (text.length === 0) {
-            guildData.autoPin.cyclePins(e.message.channel);
-            if (!e.message.channel) {
+            guildData.autoPin.cyclePins(message.channel);
+            if (!message.channel) {
                 console.log("Received a message event without a channel object");
-                console.log(e.message);
+                console.log(message);
             }
             // guildData.autoPin.cycleAll(); // warning: this command wil cause things to lag massively due to exceeding rate limits
         }
 
         // check if message has prior commitments to attend to in the channel
-        let userChannelState = userData.actionState[e.message.channel.id];
+        let userChannelState = userData.actionState[message.channel.id];
         if (userChannelState) {
             let handler = userChannelState.handler;              // save handler
             clearTimeout(userChannelState.timeout);              // destroy timeout
-            delete userData.actionState[e.message.channel.id];   // destroy state remnant
-            handler(e);                                          // handle state
+            delete userData.actionState[message.channel.id];     // destroy state remnant
+            handler(message);                                    // handle state        -- TODO: Validate that won't break anything on 3.0
             return;
         }
 
@@ -302,37 +300,37 @@ export class SkarmBot {
         let helpData = this.mapping.help[first];
         let data = cmdData || helpData;
         if (data) {
-            if (!guildData.hiddenChannels[e.message.channel.id] || !data.ignoreHidden) {
+            if (!guildData.hiddenChannels[message.channel.id] || !data.ignoreHidden) {
                 // i'm not a fan of needing to pass "this" as a parameter to you
                 // own functions, but javascript doesn't seem to want to execute
                 // functions called in this way in the object's own scope and
                 // you don't otherwise have a way to reference it
                 if (guildData.hasPermissions(userData, data.perms)) {
                     if (cmdData) {
-                        data.execute(this, e, userData, guildData);
+                        data.execute(this, message, userData, guildData);
                     }
                     if (helpData) {
-                        data.help(this, e);
+                        data.help(this, message);
                     }
                 } else {
-                    Skarm.sendMessageDelay(e.message.channel, "**" + author.username +
-                        "** was not found in the sudoers file. This incident will" +
-                        " be reported. Prepare to get coal in your christmas" +
-                        " stocking this year, " + author.username + ".");
+                    Skarm.sendMessageDelay(message.channel,
+                        `**${author.username}** was not found in the sudoers file. ` +
+                        `This incident will be reported. ` +
+                        `Prepare to get coal in your christmas stocking this year, ${author.username}.`);
                 }
                 return true;
             } else {
-                Skarm.spam(`Attempted to use command \`${e.message.content}\` in channel: \`${e.message.channel.id}\``);
+                Skarm.spam(`Attempted to use command \`${message.content}\` in channel: \`${message.channel.id}\``);
             }
         }
 
         // ignore messages that mention anyone or anything
-        if (e.message.mentions.length > 0 || e.message.mention_roles.length > 0 || e.message.mention_everyone) {
+        if (text.includes("<@") || text.includes("@everyone")) {
             return false;
         }
 
         // ignore hidden channels after this
-        if (guildData.hiddenChannels[e.message.channel.id]) {
+        if (guildData.hiddenChannels[message.channel.id]) {
             return false;
         }
 
@@ -395,7 +393,7 @@ export class SkarmBot {
 
     OnDirectMessage(message: OmitPartialGroupDMChannel<Message<boolean>>) {
         if (!message.channel.isDMBased()) return;
-        let userData = Users.get(message.author.id);
+        let userData = User.get(message.author.id);
         let msg = message.content.toLowerCase();
 
         // basic commands
@@ -632,7 +630,7 @@ export class SkarmBot {
 
 
         Guilds.save();
-        Users.save();
+        User.save();
         this.comics.save();
 
         Skarm.saveLog("Beginning push to cloud storage...");
@@ -664,16 +662,13 @@ export class SkarmBot {
 
     saveDebug() {
         Guilds.saveDebug();
-        Users.saveDebug();
+        User.saveDebug();
     }
 
     loadDebug() {
-        Users.loadFromDebug();
+        User.loadFromDebug();
     }
 
-
-    // javascript devs would be happier if you did this with promises and async.
-    // i can't say i care enough to deal with promises and async.
     getSpaghetti() {
         return this.getSpaghettiAt(".");
     }
