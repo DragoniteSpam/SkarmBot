@@ -1,35 +1,40 @@
 "use strict";
 
 const fs = require("fs");
-const Constants = require("./constants.js");
+import { APIEmbed, Message, PermissionFlagsBits, TextChannel } from "discord.js";
+import { Constants } from "./constants.js";
 const Permissions = require("./permissions.js");
 const discordie = require("discordie");
 
 // Static methods. Static methods everywhere.
-class Skarm {
-    static log(message) {
-        console.log(message);
-        Constants.Channels.LOG.sendMessage(message);
+export class Skarm {
+    static spamBufferString: string;
+    static spamBufferTimer: NodeJS.Timeout;
+    static saveLogBufferString: string;
+    static saveLogBufferTimer: NodeJS.Timeout;
+    static log(...message: string[]) {
+        console.log(...message);
+        Constants.Channels.LOG.send(message.join(" "));
     }
 
-    static todo(message) {
+    static todo(message: string) {
         console.error(message);
-        Constants.Channels.TODO.sendMessage(message);
+        Constants.Channels.TODO.send(message);
     }
 
     /**Mass data output stream which can be freely used for spam and during debugging.
     * @param message the message to be sent to the spam channel
     */
-    static spam(...message) {
+    static spam(...message: string[]) {
         for (let m of message) {
             this.spamBuffer(m);
         }
     }
-    static STDERR(data) { this.logError(data); }
+    static STDERR(data: string) { this.logError(data); }
 
-    static spamNoBuffer(message) {
+    static spamNoBuffer(message: string) {
         if (message.length > 0)
-            return Constants.Channels.SPAM.sendMessage(message);
+            return Constants.Channels.SPAM.send(message);
         return null;
     }
 
@@ -39,12 +44,12 @@ class Skarm {
      // 2000: the count of milliseconds between messages sent and the max character count for a discord message
      * @param message the message to be added to the spam buffer
      */
-    static spamBuffer(...message) {
+    static spamBuffer(...message: any[]) {
         let MAX_MESSAGE_LENGTH = 1800;
-        
+
         // stringify any parts that aren't strings to avoid logging objects
         message = message.map(m => {
-            if (typeof (m) === "object") 
+            if (typeof (m) !== "string")
                 return JSON.stringify(m);
             return m;
         });
@@ -61,20 +66,18 @@ class Skarm {
 
     /**
      * Standard output to channel for save logs
-     * @param {string} message 
-     * @returns Promise
      */
-    static saveNoBuffer(message) {
+    static saveNoBuffer(message: string) {
         if (message.length > 0)
-            return Constants.Channels.SAVELOG.sendMessage(`
+            return Constants.Channels.SAVELOG.send(`
 \`\`\`
 ${message}
 \`\`\`
         `);
     }
 
-    static saveLog(message) {
-        if (typeof (message) === "object") message = JSON.stringify(message);
+    static saveLog(message: any) {
+        if (typeof (message) !== "string") message = JSON.stringify(message);
         if (Skarm.saveLogBufferString === undefined) {
             Skarm.saveLogBufferString = "";
             Skarm.saveLogBufferTimer = setInterval(function () {
@@ -90,18 +93,18 @@ ${message}
      * standard error output stream which also sends a copy of errors to spam aka #stderr
      * @param err the error object
      */
-    static logError(...err) {
+    static logError(...err: string[]) {
         console.log("========================================================================");
         console.log("Encountered error:", ...err);
         console.error(new Date + ":\t" + err.join(" "));
         console.trace("Stack trace for error instance.");
         console.log("========================================================================");
         Skarm.spamBuffer(...err);
-        Constants.Channels.ERROR.sendMessage(err.join(" "));
+        Constants.Channels.ERROR.send(err.join(" "));
     }
 
     static isWeekend() {
-        let day = Date.now().getDay();
+        let day = (new Date).getDay();
         return (
             day === Constants.Days.SUNDAY ||
             day === Constants.Days.SATURDAY
@@ -109,34 +112,42 @@ ${message}
     }
 
     static isSkyrimDay() {
-        return isWeekend();
+        return Skarm.isWeekend();
     }
 
     static isPunDay() {
-        let day = Date.now().getDay();
+        let day = (new Date).getDay();
         return (
             day === Constants.Days.MONDAY ||
             day === Constants.Days.TUESDAY
         );
     }
 
-    static hasMessageAccess(channel) {
-        if (channel === null) {
-            console.log("null channel target: ", channel);
+    static async hasMessageAccess(channelId: string) {
+        if (channelId === null) {
+            console.log("null channel target: ", channelId);
             return;
         }
 
         // debugging
-        // console.log("evaluating permissions for channel", channel);
+        console.log("evaluating permissions for channel", channelId);
 
         let requiredTextPermissions = [
-            "READ_MESSAGES",
-            "SEND_MESSAGES"
+            PermissionFlagsBits.SendMessages,
+            PermissionFlagsBits.ReadMessageHistory,
         ];
+        let channel = await Constants.client.channels.fetch(channelId);
+        if (!channel) return false;
+        if (!channel.isTextBased()) return false;
+        if (channel.isDMBased()) return true;
+        let botPerms = channel.permissionsFor(Constants.client.user!)!;
+        let access = botPerms.has(requiredTextPermissions);
+        if (access) return access;
+
 
         for (let permission of requiredTextPermissions) {
-            if (!Constants.client.User.can(discordie.Permissions.Text[permission], channel)) {
-                this.log(`Missing permission ${permission} in ${channel.name}`);
+            if (!botPerms.has([permission])) {
+                this.log(`Missing permission ${permission} in ${channel.guild.name}/#${channel.name}`);
                 return;
             }
         }
@@ -145,9 +156,16 @@ ${message}
         return true;
     }
 
-    static async sendMessageDelay(channel, text, tts, obj, promiseHandler) {
+    static async validateChannel(channel: string | TextChannel | null): Promise<TextChannel | void> {
+        if (channel === null) return;
+
+        let textChannel: TextChannel;
         if (typeof (channel) === "string") {
-            channel = Constants.client.Channels.get(channel);
+            textChannel = await Constants.client.channels.fetch(channel) as TextChannel;
+            if (!textChannel) return;
+            if (!textChannel.isTextBased()) return;
+        } else {
+            textChannel = channel;
         }
 
         if (!channel) {
@@ -155,29 +173,38 @@ ${message}
             return;
         }
 
-        if (!this.hasMessageAccess(channel)) return;
+        if (!this.hasMessageAccess(textChannel.id)) return;
 
-        if (channel && channel.sendTyping) channel.sendTyping(); // null guard
+        return textChannel;
+    }
+
+    static async sendMessageDelay(channel: string | TextChannel | null, text: string, tts: boolean | undefined, obj: APIEmbed | undefined, promiseHandler: ((msg: Message<true>) => void) | undefined) {
+        let textChannel = await this.validateChannel(channel);
+        if(!textChannel) return;
+        textChannel?.sendTyping(); // null guard
         return new Promise((resolve, reject) => {
             setTimeout(function () {
                 Skarm.sendMessage(channel, text, tts, obj, promiseHandler);
-                resolve();
+                resolve(true);
             }, Math.random() * 2000 + 1500);
         })
     }
 
-    static sendMessage(channel, text, tts, obj, promiseHandler) {
-        if (typeof (channel) === "string") {
-            channel = Constants.client.Channels.get(channel);
-        }
-
-        if (!this.hasMessageAccess(channel)) return;
+    static async sendMessage(channel: string | TextChannel | null, text: string , tts: boolean, obj: APIEmbed, promiseHandler: (msg: Message<true>) => void) {
+        let textChannel = await this.validateChannel(channel);
+        if(!textChannel) return;
 
         try {
-            let promise = channel.sendMessage(text, tts, obj);
+            let msg;
+            if(obj) {
+                msg =  { embeds: [obj] };
+            } else {
+                msg = text;
+            }
+            let promise = textChannel.send(msg);
             if (promiseHandler) promise.then(promiseHandler);
         } catch {
-            console.log("failed to send message:", text, "to channel", channel.id);
+            console.log("failed to send message:", text, "to channel", textChannel.id);
         }
     }
 
@@ -191,7 +218,7 @@ ${message}
      * @param senderID The ID of the author of the message who will be able to delete the message prematurely if they so choose.
      * @param skarmbotObject a reference to the skarmbot.js object in order to update the toBeDeletedCache mapping of MessageID to senderID which will be created for the duration of the message's existence.
      */
-    static sendMessageDelete(channel, text, tts, obj, timerMS = 1000 * 60 * 60 * 24, senderID, skarmbotObject) {
+    static sendMessageDelete(channel: string | null, text: any, tts: any, obj: any, timerMS = 1000 * 60 * 60 * 24, senderID: any, skarmbotObject: { toBeDeletedCache: { [x: string]: { senderID: any; self: boolean; timeout: NodeJS.Timeout; }; }; }) {
         if (channel == null) {
             console.log("null channel target with message: ", text);
             return;
@@ -201,7 +228,7 @@ ${message}
 
         try {
             //Skarm.logError("Sending async message");
-            channel.sendMessage(text, tts, obj).then((message => {
+            channel.sendMessage(text, tts, obj).then(((message: { addReaction: (arg0: string) => void; id: string | number; delete: () => void; }) => {
                 //Skarm.logError("Async to be deleted message sent");
                 message.addReaction("\u274c");
                 var timeout = setTimeout(() => {
@@ -220,11 +247,11 @@ ${message}
         }
     }
 
-    static queueMessage(Guilds, channel, message, tts, obj) {
+    static queueMessage(Guilds: { get: (arg0: any) => { (): any; new(): any; queueMessage: { (arg0: any, arg1: any, arg2: any, arg3: any): void; new(): any; }; }; }, channel: { guild_id: any; }, message: any, tts: any, obj: any) {
         Guilds.get(channel.guild_id).queueMessage(channel, message, tts, obj);
     }
 
-    static help(cmd, e) {
+    static help(cmd: { params: any; aliases: any[]; examples: any; usageChar: string; helpText: any; }, e: { message: { channel: string | TextChannel | null; }; }) {
         // the parameters available for this function
         let paramString = " ";
         for (let param of cmd.params) {
@@ -256,7 +283,7 @@ ${message}
     }
 
 
-    static erroneousCommandHelpPlease(channel, cmd) {
+    static erroneousCommandHelpPlease(channel: string | TextChannel | null, cmd: { aliases: string[]; }) {
         this.sendMessageDelay(channel, "Not the correct usage for this command! " +
             "Consult the help documentation (`e!help " + cmd.aliases[0] + "`) for " +
             "information on how to use it.");
@@ -267,7 +294,7 @@ ${message}
      * returns one object for the general commands, and another for the
      * Help commands (without the bot prefix).
      */
-    static addCommands(commands) {
+    static addCommands(commands: { [x: string]: any; }) {
         let mapping = {};
         let raw = {};
         let helpMapping = {};
@@ -321,7 +348,7 @@ ${message}
         return { cmd: mapping, help: helpMapping, unaliased: raw };
     }
 
-    static addKeywords(keywords) {
+    static addKeywords(keywords: { [x: string]: any; }) {
         // keywords are similar to commands, but minus the prefix and the
         // documentation
         let mapping = {};
@@ -399,11 +426,11 @@ ${message}
         return Math.floor(r | (g << 8) | (b << 16));
     }
 
-    static getRandomMapKey(map) {
+    static getRandomMapKey(map: {}) {
         let keyArray = Object.keys(map);
         return keyArray[Math.floor(Math.random() * keyArray.length)];
     }
-    static getRandomMapVal(map) {
+    static getRandomMapVal(map: { [x: string]: any; red?: string; green?: string; blue?: string; purple?: string; }) {
         let keyArray = Object.keys(map);
         return map[keyArray[Math.floor(Math.random() * keyArray.length)]];
     }
@@ -415,7 +442,7 @@ ${message}
      *
      * @return array of objects
      */
-    static parseCSV(data) {
+    static parseCSV(data: string) {
         data = data.replace(/"/gm, '');
         data = data.replace(/\r/gm, '');
         let lines = data.split('\n');
@@ -441,7 +468,7 @@ ${message}
          * Replaces a random left-leaning hilt with a left-leaning lightsaber.
          * @param message
          */
-        insertLeft: function (message, layers) {
+        insertLeft: function (message: string, layers: number) {
             let indexes = [];
             let temp = message.replace(new RegExp(Constants.Lightsabers.Hilts.Left, "g"), "_");
             for (let i = 0; i < temp.length; i++) {
@@ -469,7 +496,7 @@ ${message}
          * Replaces a random left-leaning hilt with a left-leaning lightsaber.
          * @param message
          */
-        insertRight: function (message, layers) {
+        insertRight: function (message: string, layers: number) {
             let indexes = [];
             let temp = message.replace(new RegExp(Constants.Lightsabers.Hilts.Right, 'g'), "_");
             for (let i = 0; i < temp.length; i++) {
@@ -501,7 +528,7 @@ ${message}
      * @param fields - array of properties of the table that should be displayed.  If not specified, all properties are appended
      * @return tableString - string containing specified information
      */
-    static formatTable = function (table, fields, capitalizeTableKeys) {
+    static formatTable = function (table: {}[], fields: string[] | undefined, capitalizeTableKeys: any) {
         // input formatting
         if (fields === undefined) fields = Object.keys(table[0]);    // if the fields parameter isn't specified, display all properties of the table's objects
 
@@ -557,7 +584,7 @@ ${message}
      * @param {string} userID 
      * @returns {string} username of the user to the best of Skarm's ability
       */
-    static getUserMention = function (bot, userID) {
+    static getUserMention = function (bot: { client: { Users: { get: (arg0: any) => any; }; }; }, userID: any) {
         let userMention;
         try {
             let user = bot.client.Users.get(userID);
@@ -568,7 +595,7 @@ ${message}
         return userMention;
     }
 
-    static commandParamTokens = function (message) {
+    static commandParamTokens = function (message: string) {
         let tokens = [];
 
         let firstLayerTokens = [message];
@@ -600,13 +627,13 @@ ${message}
         return tokens;
     }
 
-    static commandParamString = function (message) {
+    static commandParamString = function (message: string) {
         let tokens = message.trim().split(" ");
         tokens.shift();
         return tokens.join(" ");
     }
 
-    static attemptNumParameterFetch = function (message, parameter) {
+    static attemptNumParameterFetch = function (message: string, parameter: any) {
         // "e!doAThing -parameter NNN -parameter q"
         //  ^------------------------------------^
         if (message.includes(parameter)) {
@@ -636,17 +663,17 @@ ${message}
         }
     }
 
-    static ContainsUrl(string) {
+    static ContainsUrl(string: string) {
         let urlRegex = /[-a-zA-Z0-9@:%._\+~#=]{1,256}\.[a-zA-Z0-9()]{1,6}\b([-a-zA-Z0-9()@:%_\+.~#?&//=]*)/;
         return string && string.match(urlRegex);
     }
 
-    static extractGUIDs = function (message) {
+    static extractGUIDs = function (message: string) {
         let regex = /\d+/g; // all sequences of integers (potential channel IDs)
         return [...message.matchAll(regex)].map(entry => entry[0]);
     }
 
-    static extractUser = function (message) {
+    static extractUser = function (message: any) {
         let userCandidates = Skarm.extractGUIDs(message);
         let lastId = null;
         for (let id of userCandidates) {
@@ -657,7 +684,7 @@ ${message}
         return lastId;         // if an active ID isn't found, it may belong to a former user 
     }
 
-    static extractTextChannel = function (message) {
+    static extractTextChannel = function (message: any) {
         let channelIdCandidates = Skarm.extractGUIDs(message);
         // validate ID maps back to channel that skarm knows exists.
         // Return null if channel does not successfully resolve
@@ -668,16 +695,16 @@ ${message}
         return null;
     }
 
-    static extractRole = function (message, iGuild) {
+    static extractRole = function (message: any, iGuild: { roles: any[]; }) {
         let roleIdCandidates = Skarm.extractGUIDs(message);
-        let roles = iGuild.roles.map(r => r.id);
+        let roles = iGuild.roles.map((r: { id: any; }) => r.id);
         for (let id of roleIdCandidates) {
             if (roles.includes(id)) return id;
         }
         return null;
     }
 
-    static escapeMarkdown = function (text) {
+    static escapeMarkdown = function (text: string) {
         let replacements = {
             '`': '\`',
             '_': '\_',
@@ -691,5 +718,3 @@ ${message}
         return text;
     }
 }
-
-module.exports = Skarm;

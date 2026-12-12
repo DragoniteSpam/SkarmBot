@@ -15,7 +15,7 @@ import ComicsCollection from "./comics.js";
 import { spawn } from "child_process";
 import Permissions from "./permissions.js";
 
-import Guilds from "./guild.js";
+import { Guild as Guilds } from "./guild.js";
 import { User } from "./user.js";
 
 export class SkarmBot {

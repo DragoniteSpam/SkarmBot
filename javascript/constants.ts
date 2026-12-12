@@ -1,6 +1,6 @@
 "use strict";
 
-import { Client, ClientUser } from "discord.js";
+import { Channel, Client, ClientUser, TextChannel, User } from "discord.js";
 
 export let MILLIS = 1;
 export let SECONDS = 1000 * MILLIS;
@@ -112,15 +112,15 @@ export class Constants {
     static Shanties = {
         linesPerMessage: 2,
     }
-    static Moms: { [key: string]: any };
+    static Moms: { [key: string]: User };
     static client: Client<boolean>;
     static Channels: {
-        ERROR: any; // #stderr
-        LOG: any; // #stdout
-        SPAM: any; // #debug
-        DELETED: any;
-        TODO: any;
-        SAVELOG: any;
+        ERROR: TextChannel; // #stderr
+        LOG: TextChannel; // #stdout
+        SPAM: TextChannel; // #debug
+        DELETED: TextChannel;
+        TODO: TextChannel;
+        SAVELOG: TextChannel;
     };
     static self: ClientUser | null;
     static ID: string | undefined;
@@ -141,12 +141,12 @@ export class Constants {
 
         //channel objects for skarm's base server which are accessible to all skarm tokens
         Constants.Channels = {
-            ERROR: await client.channels.fetch("1279663620208332840"),  // #stderr
-            LOG: await client.channels.fetch("430545618314985504"),     // #stdout
-            SPAM: await client.channels.fetch("678456248735367168"),    // #debug
-            DELETED: await client.channels.fetch("414291195028570112"),
-            TODO: await client.channels.fetch("766054985443311677"),
-            SAVELOG: await client.channels.fetch("1052777938480791572"),
+            ERROR: await client.channels.fetch("1279663620208332840")! as TextChannel,  // #stderr
+            LOG: await client.channels.fetch("430545618314985504")! as TextChannel,     // #stdout
+            SPAM: await client.channels.fetch("678456248735367168")! as TextChannel,    // #debug
+            DELETED: await client.channels.fetch("414291195028570112")! as TextChannel,
+            TODO: await client.channels.fetch("766054985443311677")! as TextChannel,
+            SAVELOG: await client.channels.fetch("1052777938480791572")! as TextChannel,
         };
 
         console.log("[Constants.Dynamics] Initialized constants...");

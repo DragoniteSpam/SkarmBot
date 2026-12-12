@@ -5,7 +5,7 @@ import { readFile, writeFile } from "fs";
 
 const fs = require("fs");
 import { Encrypt } from "./encryption.js";
-const Skarm = require("./skarm.js");
+import { Skarm } from "./skarm.js";
 const Constants = require("./constants.js");
 const Permissions = require("./permissions.js");
 const Skinner = require("./skinnerbox.js");
