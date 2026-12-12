@@ -24,11 +24,6 @@ const { ShantyCollection } = require('./javascript/shanties.js');
 var target = "../token.txt";
 const token = fs.readFileSync(target).toString();
 
-// javascript
-String.prototype.replaceAll = function (search, replacement) {
-	return this.replace(new RegExp(search, "g"), replacement);
-};
-
 Constants.initialize();
 
 client.connect({ token: token });

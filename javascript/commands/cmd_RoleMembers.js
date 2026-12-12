@@ -15,7 +15,7 @@ module.exports = {
         category: "general",
 
         execute(bot, e, userData, guildData) {
-            let targets = Skarm.commandParamString(e.message.content.toLowerCase().trim()).replaceAll(" ","").split(",");
+            let targets = Skarm.commandParamString(e.message.content.toLowerCase().trim()).replace(/ /gm, "").split(",");
             //todo: provide support for multiple roles to filter by
             let guildRoles = e.message.guild.roles;
             let matchingMembers = e.message.guild.members;

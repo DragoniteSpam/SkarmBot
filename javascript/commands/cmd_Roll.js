@@ -19,7 +19,7 @@ module.exports = {
 
         execute(bot, e, userData, guildData) {
             let message = Skarm.commandParamString(e.message.content.toLowerCase());
-            if (message.includes("+")) message = message.replace("+", " + ").replaceAll("  ", " ");
+            if (message.includes("+")) message = message.replace("+", " + ").replace(/ {2,}/gm, " ");
             let tokens = message.split(" ");
 
             if (tokens.length < 1 || tokens.join("").length === 0) {

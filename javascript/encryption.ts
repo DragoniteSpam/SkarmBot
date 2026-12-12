@@ -1,32 +1,32 @@
 "use strict";
-const fs = require("fs");
-const crypto = require("crypto-js");
-const Skarm = require("../javascript/skarm.js");
+import fs from "fs";
+import crypto from "crypto-js";
+import Skarm from "../javascript/skarm.js";
 
-class Encrypt {
+export class Encrypt {
+    static dataToken: string;
     static initialize() {
         Encrypt.dataToken = fs.readFileSync("../aes.txt").toString();
     }
 
-    static readSync(filename) {
+    static readSync(filename: string) {
         console.log("Loading in encrypted file:", filename);
         let data = fs.readFileSync(filename);
         return crypto.AES.decrypt(data.toString(), Encrypt.dataToken).toString(crypto.enc.Utf8);
     }
 
-    static read(filename, callback) {
+    static read(filename: string, callback: (data: string) => void) {
         console.log("Loading in encrypted file:", filename);
         fs.readFile(filename, function (err, data) {
             console.log("Loaded encrypted file:", filename);
             if (err) return Skarm.logError(err);
             callback(
                 crypto.AES.decrypt(data.toString(), Encrypt.dataToken).toString(crypto.enc.Utf8),
-                filename
             );
         });
     }
 
-    static write(filename, data) {
+    static write(filename: string, data: string) {
         return new Promise((res, rej) => {
             fs.writeFile(
                 filename,
@@ -36,18 +36,16 @@ class Encrypt {
                         Skarm.logError(err);
                         rej(err);
                     } else {
-                        res();
+                        res(true);
                     }
                 }
             );
         });
     }
 
-    static append(filename, data) {
-        Encrypt.read(filename, function (existing, filename) {
-            Encrypt.write(filename, existing + data);
+    static append(filename: string, data: string) {
+        Encrypt.read(filename, (existingContent) => {
+            Encrypt.write(filename, existingContent + data);
         });
     }
 }
-
-module.exports = Encrypt;

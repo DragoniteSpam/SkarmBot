@@ -1,38 +1,60 @@
 "use strict";
+
+import { Client, Guild, GuildBan, GuildMember, Message, MessageReaction, OmitPartialGroupDMChannel, PartialGuildMember, PartialMessage, PartialMessageReaction, Presence, VoiceState } from "discord.js";
+
 // actual bot code goes here, because i want to try to only have bot.js
 // for delegating work on events
-const fs = require("fs");
+import fs from "fs";
 
-const { ShantyCollection, Shanty } = require("./shanties.js");
-const Skarm = require("./skarm.js");
-const Constants = require("./constants.js");
-const Commands = require("./commands.js");
-const Keywords = require("./keywords.js");
-const ComicsCollection = require("./comics.js");
-const Skinner = require("./skinnerbox.js");
-const { spawn } = require("child_process");
-const Permissions = require("./permissions.js");
+import { ShantyCollection } from "./shanties.js";
+import Skarm from "./skarm.js";
+import { Constants } from "./constants.js";
+import Commands from "./commands.js";
+import Keywords from "./keywords.js";
+import ComicsCollection from "./comics.js";
+import { spawn } from "child_process";
+import Permissions from "./permissions.js";
 
-const Users = require("./user.js");
-const Guilds = require("./guild.js");
+import { Guild as Guilds } from "./guild.js";
+import { User } from "./user.js";
 
-class Bot {
+export class SkarmBot {
+    version: number;
+
     /**
-     * @param {discordie} client: pointer to Discordie object used to access all discord data not supplied by the event skarm has to handle
-     * @param {number} version: the count of how many git commits skarm is currently sitting on.
-     **/
-    constructor(client, version) {
-        this.version = `${version}`;
+     * Process ID - the unique identifier for this particular instance if multiple instances of skarmbot are running.
+     * upper bits: randomly generated.  Lower bits: mod of version number
+     * a random number generated and bound to a given version of the Bot class for the sake of being able to terminate a specific instance of skarm when multiple are running during testing or accidental forks occur
+     */
+    pid: number;
 
-        /**
-         * Process ID - the unique identifier for this particular instance if multiple instances of skarmbot are running.
-         * 
-         * upper bits: randomly generated.  Lower bits: mod of version number
-         * 
-         * a random number generated and bound to a given version of the Bot class for the sake of being able to terminate a specific instance of skarm when multiple are running during testing or accidental forks occur
-         * 
-         * @type int 
-         */
+    client: Client<boolean>;
+    nick: string;
+    minimumMessageReplyLength: number;
+    shanties: any;
+    comics: any;
+
+    /**
+     * keeps a short lifespan cache of messages sent by skarm which are going to be deleted,
+     * and provides a fast lane for the author who triggered the message or a moderator to remove the message without waiting for the timer.
+     * This hashmap is modified by OnMessageReactionAdd and Skarm.sendMessageDelete
+     * @type Hashmap:  (MessageID:String) -> Object {senderID:String, self:Boolean, timeout:JStimeout}
+     */
+    toBeDeletedCache: { [key: string]: { senderID: string; self: boolean; timeout: any } };
+    mapping: any;
+    keywords: any;
+    games: string[];
+    game: number;
+    timer30min: NodeJS.Timeout;
+    gameChanger: () => void;
+    timer1min: NodeJS.Timeout;
+    /**
+     * @param client: pointer to Discord library object used to access all discord data not supplied by the event skarm has to handle
+     * @param version: the count of how many git commits skarm is currently sitting on.
+     **/
+    constructor(client: Client, version: number) {
+        this.version = version;
+
         this.pid = Math.floor(Math.random() * Constants.processIdMax) << Constants.versionOffsetBits + this.version % Constants.versionOffsetBits;
 
         this.client = client;
@@ -45,12 +67,6 @@ class Bot {
 
         this.comics = ComicsCollection.initialize(this);
 
-        /**
-         * keeps a short lifespan cache of messages sent by skarm which are going to be deleted,
-         * and provides a fast lane for the author who triggered the message or a moderator to remove the message without waiting for the timer.
-         * This hashmap is modified by OnMessageReactionAdd and Skarm.sendMessageDelete
-         * @type Hashmap:  (MessageID:String) -> Object {senderID:String, self:Boolean, timeout:JStimeout}
-         */
         this.toBeDeletedCache = {};
 
         this.mapping = Skarm.addCommands(Commands);
@@ -63,14 +79,15 @@ class Bot {
         ];
         this.game = 0;
 
+        let tis = this;
         // timer30min: tasks skarm will perform once every half hour. Write additional scheduled tasks here.
         this.timer30min = setInterval(function () {
-            this.save(Constants.SaveCodes.DONOTHING);
+            tis.save(Constants.SaveCodes.DONOTHING);
         }.bind(this), 30 * Constants.Time.MINUTES);
 
         this.gameChanger = function () {
             if (this.game > Constants.GameState.MANUAL) {
-                this.client.User.setGame({ name: this.games[(++this.game) % this.games.length], type: 0 });
+                this.client.user?.setActivity({ name: this.games[(++this.game) % this.games.length], type: 0 });
             }
         }
 
@@ -87,14 +104,14 @@ class Bot {
     }
 
     // events
-    OnMessageDelete(message) {
+    OnMessageDelete(message: OmitPartialGroupDMChannel<Message<boolean>> | PartialMessage<boolean>) {
         let string = "";
         if (message) {
-            if (!message.author.bot) {
+            if (!message.author?.bot) {
                 if (!message) {
                     string = "<message not cached>";
                 } else {
-                    string = message.content + " by " + message.author.username;
+                    string = `${message.content} by ${message.author?.username}`;
                 }
                 fs.appendFile("../skarmData/deleted.txt", string + "\r\n", (err) => {
                     if (err) {
@@ -106,7 +123,7 @@ class Bot {
         }
     }
 
-    OnMessageReactionAdd(e) {
+    async OnMessageReactionAdd(e: MessageReaction | PartialMessageReaction) {
         const UPVOTE = 0x2b06;
         const REDX = '\u274c';
 
@@ -121,120 +138,96 @@ class Bot {
         const REQUIRED_UPVOTES = guildData.channelsPinUpvotes[e.message.channel.id];
 
         if (e.message.id in this.toBeDeletedCache) {
-            for (let i in e.message.reactions) {
-                let reaction = e.message.reactions[i];
-                //Skarm.log(JSON.stringify(reaction));
-                if (reaction.emoji.name === REDX) {
-                    if (this.toBeDeletedCache[e.message.id].self) {
-                        this.toBeDeletedCache[e.message.id].self = true;
-                    } else {
-                        if (this.toBeDeletedCache[e.message.id].senderID === e.user.id || guildData.hasPermissions(e.user, Permissions.MOD)) {
-                            clearTimeout(this.toBeDeletedCache[e.message.id].timeout);
-                            e.message.delete();
-                            delete this.toBeDeletedCache[e.message.id];
-                        }
-                    }
-                }
+            let cache = this.toBeDeletedCache[e.message.id];
+            let thoseWhoReacted = await e.message.reactions.resolve(REDX)?.users?.fetch();
+            let authorizedUser = thoseWhoReacted?.find((user, key) => cache.senderID === user.id || guildData.hasPermissions(user, Permissions.MOD));
+            if (authorizedUser) {
+                clearTimeout(this.toBeDeletedCache[e.message.id].timeout);
+                e.message.delete();
+                delete this.toBeDeletedCache[e.message.id];
             }
         }
 
         if (e.message !== null && !e.message.pinned && REQUIRED_UPVOTES) {
             let upvotes = 0;
-            for (let i in e.message.reactions) {
-                let reaction = e.message.reactions[i];
-                if (reaction.emoji.name.charCodeAt(0) === UPVOTE && ++upvotes === REQUIRED_UPVOTES) {
-                    e.message.pin().catch(_ => { console.log('Failed to pin'); });
-                    break;
-                }
+            let reaction = await e.message.reactions.resolve(`${UPVOTE}`)?.users.fetch();
+            reaction?.forEach((user, key, map) => upvotes++);
+            if (upvotes === REQUIRED_UPVOTES) {
+                e.message.pin().catch(_ => { console.log('Failed to pin'); });
             }
         }
     }
 
-    OnMemberAdd(e) {
-        let guildData = Guilds.get(e.guild.id);
-        guildData.assignNewMemberRoles(e.member, e.guild, this.client.User).then(
-            () => {
-                guildData.roleCheck(e.member, guildData.expTable[e.member.id]);       // re-assign any leveled roles
-            }
-        )
-        guildData.notify(this.client, Constants.Notifications.MEMBER_JOIN, e);
+    async OnMemberAdd(member: GuildMember) {
+        let guildData = Guilds.get(member.guild.id);
+        await guildData.assignNewMemberRoles(member, member.guild, this.client.user);
+        guildData.roleCheck(member, guildData.expTable[member.id]);       // re-assign any leveled roles
+        guildData.notify(this.client, Constants.Notifications.MEMBER_JOIN, member);
         if (guildData.welcoming) {
             for (let channel in guildData.welcomes) {
                 let sms = guildData.welcomes[channel];
                 while (sms.indexOf("<newmember>") > -1) {
-                    sms = sms.replace("<newmember>", "<@" + e.member.id + ">");
+                    sms = sms.replace("<newmember>", `<@${member.id}>`);
                 }
-                Skarm.sendMessageDelay(this.client.Channels.get(channel), sms);
+                Skarm.sendMessageDelay(await this.client.channels.fetch(channel), sms);
             }
         }
     }
 
-    OnMemberUpdate(e) {
-        if (e.rolesRemoved.length > 0) {
-            let changes = "Roles removed for " + e.member.username + " in " + e.guild.name + ": ";
-            for (let i in e.rolesRemoved) {
-                changes += e.rolesRemoved[i].name;
-                if (i < e.rolesRemoved.length - 1) {
-                    changes += ", ";
-                }
-            }
+    OnMemberUpdate(oldMember: GuildMember | PartialGuildMember, newMember: GuildMember) {
+        let addedRoles = newMember.roles.cache.filter(role => !oldMember.roles.cache.has(role.id));
+        let removedRoles = oldMember.roles.cache.filter(role => !newMember.roles.cache.has(role.id));
+
+        // todo: rewrite
+        if (removedRoles.size > 0) {
+            let changes = "Roles removed for " + newMember.user.username + " in " + newMember.guild.name + ": ";
+            changes += removedRoles.map(role => role.name).join(", ");
             Skarm.spam(changes);
         }
         if (e.rolesAdded.length > 0) {
-            let changes = "Roles added for " + e.member.username + " in " + e.guild.name + ": ";
-            for (let i in e.rolesAdded) {
-                changes += e.rolesAdded[i].name;
-                if (i < e.rolesAdded.length - 1) {
-                    changes += ", ";
-                }
-            }
+            let changes = `Roles added for ${newMember.user.username} in ${newMember.guild.name}: `;
+            changes += addedRoles.map(role => role.name).join(", ");
             Skarm.spam(changes);
         }
-        if (e.member) {
-            if (e.previousNick !== e.member.nick) {
-                Guilds.get(e.guild.id).notify(this.client, Constants.Notifications.NICK_CHANGE, e);
-            }
-        } else {
-            Skarm.spam(Constants.Moms.MASTER.mention);
-            Skarm.spam(JSON.stringify(e));
+
+        if (oldMember.nickname !== newMember.nickname) {
+            Guilds.get(newMember.guild.id).notify(this.client, Constants.Notifications.NICK_CHANGE, { oldMember, newMember });
         }
     }
 
-    OnMemberRemove(e) {
-        Guilds.get(e.guild.id).notify(this.client, Constants.Notifications.MEMBER_LEAVE, e);
+    OnMemberRemove(member: GuildMember | PartialGuildMember) {
+        Guilds.get(member.guild.id).notify(this.client, Constants.Notifications.MEMBER_LEAVE, member);
     }
 
-    OnGuildBanAdd(e) {
-        Guilds.get(e.guild.id).notify(this.client, Constants.Notifications.BAN, e);
+    OnGuildBanAdd(ban: GuildBan) {
+        Guilds.get(ban.guild.id).notify(this.client, Constants.Notifications.BAN, ban);
     }
 
-    OnGuildBanRemove(e) {
-        Guilds.get(e.guild.id).notify(this.client, Constants.Notifications.BAN_REMOVE, e);
+    OnGuildBanRemove(ban: GuildBan) {
+        Guilds.get(ban.guild.id).notify(this.client, Constants.Notifications.BAN_REMOVE, ban);
     }
 
-    OnVoiceChannelJoin(e) {
-        //console.log("Voice join event: "+JSON.stringify(e));
-        Guilds.get(e.guildId).notify(this.client, Constants.Notifications.VOICE_JOIN, e);
+    OnVoiceStateUpdate(oldState: VoiceState, newState: VoiceState) {
+        // join
+        if (!oldState.channelId && newState.channelId)
+            Guilds.get(newState.guild.id).notify(this.client, Constants.Notifications.VOICE_JOIN, { oldState, newState });
+        // leave
+        if (oldState.channelId && !newState.channelId)
+            Guilds.get(newState.guild.id).notify(this.client, Constants.Notifications.VOICE_LEAVE, { oldState, newState });
+        // switch
+        if (oldState.channelId !== newState.channelId)
+            Guilds.get(newState.guild.id).notify(this.client, Constants.Notifications.VOICE_SWITCH, { oldState, newState });
     }
 
-    OnVoiceChannelLeave(e) {
-        //timeout exists to test async condition in which join event arrives first.
-        // This will likely only ever arrive first under congested network traffic conditions
-        //setTimeout(() => {}, 20);
-        //console.log("Voice leave event: " + JSON.stringify(e));
-        Guilds.get(e.guildId).notify(this.client, Constants.Notifications.VOICE_LEAVE, e);
-
-    }
-
-    OnMessageCreate(e) {
+    OnMessageCreate(message: OmitPartialGroupDMChannel<Message<boolean>>) {
         // don't respond to other bots (or yourself)
-        if (e.message.author.bot) {
+        if (message.author.bot) {
 
             // special case: when the bot itself sent the message "sorry...", delete it after a short duration
-            if (e.message.author.id === Constants.ID) {
-                if (e.message.content === "sorry...") {
+            if (message.author.id === Constants.ID) {
+                if (message.content === "sorry...") {
                     setTimeout(function () {
-                        e.message.delete();
+                        message.delete();
                     }, 12000);
                 }
             }
@@ -243,59 +236,62 @@ class Bot {
 
         // i don't know how you would delete a message the instant it's created,
         // but apparently it can happen...
-        if (e.message.deleted) {
-            return false;
-        }
+        // discord.js doesn't have this property (TODO: investigate.  
+        //      I can't right now as I'm sitting at the airport doing this rewrite without wifi)
+        // if (message.deleted) {
+        //     return false;
+        // }
 
         // don't respond to messages with no content and no body.  
         // Usually happens when there is a new member joining announcement message.
-        if (!e.message.content && !e.message.attachments) {
+        if (!message.content && !message.attachments) {
             Skarm.spam("Received an empty message.  Probably someone joining.");
-            console.log(e.message);
+            console.log(message);
             return;  // take no further action with this
         }
 
-        if (e.message.isPrivate) {
-            this.OnDirectMessage(e);
+        if (message.channel.isDMBased()) {
+            this.OnDirectMessage(message);
         } else {
-            this.OnGuildMessage(e);
+            this.OnGuildMessage(message);
         }
     }
 
-    OnGuildMessage(e) {
-        let userData = Users.get(e.message.author.id);
-        let guildData = Guilds.get(e.message.channel.guild.id);
+    OnGuildMessage(message: OmitPartialGroupDMChannel<Message<boolean>>) {
+        if (message.channel.isDMBased()) return;
+        let userData = User.get(message.author.id);
+        let guildData = Guilds.get(message.channel.guild.id);
 
-        this.checkForDeceptiveMarkdown(e.message, guildData);
+        this.checkForDeceptiveMarkdown(message, guildData);
 
-        this.summons(e);
+        this.summons(message);
 
         // in the event that we eventually add PM responses, it would probably
         // be a bad idea to try to execute the mayhem colors on it
-        guildData.onMessage(e, this);
+        guildData.onMessage(message, this);
 
         // now we can start doing stuff
-        let author = e.message.author;
-        let text = e.message.content.toLowerCase();
+        let author = message.author;
+        let text = message.content.toLowerCase();
         let first = text.split(" ")[0];
 
         // zero-length messages are usually pins
         if (text.length === 0) {
-            guildData.autoPin.cyclePins(e.message.channel);
-            if (!e.message.channel) {
+            guildData.autoPin.cyclePins(message.channel);
+            if (!message.channel) {
                 console.log("Received a message event without a channel object");
-                console.log(e.message);
+                console.log(message);
             }
             // guildData.autoPin.cycleAll(); // warning: this command wil cause things to lag massively due to exceeding rate limits
         }
 
         // check if message has prior commitments to attend to in the channel
-        let userChannelState = userData.actionState[e.message.channel.id];
+        let userChannelState = userData.actionState[message.channel.id];
         if (userChannelState) {
             let handler = userChannelState.handler;              // save handler
             clearTimeout(userChannelState.timeout);              // destroy timeout
-            delete userData.actionState[e.message.channel.id];   // destroy state remnant
-            handler(e);                                          // handle state
+            delete userData.actionState[message.channel.id];     // destroy state remnant
+            handler(message);                                    // handle state        -- TODO: Validate that won't break anything on 3.0
             return;
         }
 
@@ -304,37 +300,37 @@ class Bot {
         let helpData = this.mapping.help[first];
         let data = cmdData || helpData;
         if (data) {
-            if (!guildData.hiddenChannels[e.message.channel.id] || !data.ignoreHidden) {
+            if (!guildData.hiddenChannels[message.channel.id] || !data.ignoreHidden) {
                 // i'm not a fan of needing to pass "this" as a parameter to you
                 // own functions, but javascript doesn't seem to want to execute
                 // functions called in this way in the object's own scope and
                 // you don't otherwise have a way to reference it
                 if (guildData.hasPermissions(userData, data.perms)) {
                     if (cmdData) {
-                        data.execute(this, e, userData, guildData);
+                        data.execute(this, message, userData, guildData);
                     }
                     if (helpData) {
-                        data.help(this, e);
+                        data.help(this, message);
                     }
                 } else {
-                    Skarm.sendMessageDelay(e.message.channel, "**" + author.username +
-                        "** was not found in the sudoers file. This incident will" +
-                        " be reported. Prepare to get coal in your christmas" +
-                        " stocking this year, " + author.username + ".");
+                    Skarm.sendMessageDelay(message.channel,
+                        `**${author.username}** was not found in the sudoers file. ` +
+                        `This incident will be reported. ` +
+                        `Prepare to get coal in your christmas stocking this year, ${author.username}.`);
                 }
                 return true;
             } else {
-                Skarm.spam(`Attempted to use command \`${e.message.content}\` in channel: \`${e.message.channel.id}\``);
+                Skarm.spam(`Attempted to use command \`${message.content}\` in channel: \`${message.channel.id}\``);
             }
         }
 
         // ignore messages that mention anyone or anything
-        if (e.message.mentions.length > 0 || e.message.mention_roles.length > 0 || e.message.mention_everyone) {
+        if (text.includes("<@") || text.includes("@everyone")) {
             return false;
         }
 
         // ignore hidden channels after this
-        if (guildData.hiddenChannels[e.message.channel.id]) {
+        if (guildData.hiddenChannels[message.channel.id]) {
             return false;
         }
 
@@ -395,23 +391,24 @@ class Bot {
         return false;
     }
 
-    OnDirectMessage(e) {
-        let userData = Users.get(e.message.author.id);
-        let msg = e.message.content.toLowerCase();
+    OnDirectMessage(message: OmitPartialGroupDMChannel<Message<boolean>>) {
+        if (!message.channel.isDMBased()) return;
+        let userData = User.get(message.author.id);
+        let msg = message.content.toLowerCase();
 
         // basic commands
         switch (msg) {
             case "help":
-                e.message.channel.sendMessage("The direct messages interface is still in its early stages.  The currently available commands are: `help`, `staged`, `clear`.  To submit an image, just send me an image.");
+                message.channel.send("The direct messages interface is still in its early stages.  The currently available commands are: `help`, `staged`, `clear`.  To submit an image, just send me an image.");
                 return;
                 break;
 
             case "staged":
                 if (userData.stagedImage) {
-                    e.message.channel.sendMessage(`Currently staged image submission: ${userData.stagedImage}\nTo clear this staged image, use the command \`clear\``);
+                    message.channel.send(`Currently staged image submission: ${userData.stagedImage}\nTo clear this staged image, use the command \`clear\``);
                     return;
                 } else {
-                    e.message.channel.sendMessage(`Your profile currently has no staged image to submit.`);
+                    message.channel.send(`Your profile currently has no staged image to submit.`);
                     return;
                 }
                 break;
@@ -419,10 +416,10 @@ class Bot {
             case "clear":
                 if (userData.stagedImage) {
                     userData.stagedImage = undefined;
-                    e.message.channel.sendMessage(`Cleared staged image.`);
+                    message.channel.send(`Cleared staged image.`);
                     return;
                 } else {
-                    e.message.channel.sendMessage(`Your profile did not have a staged image to clear.`);
+                    message.channel.send(`Your profile did not have a staged image to clear.`);
                     return;
                 }
                 break;
@@ -469,35 +466,21 @@ class Bot {
         e.message.channel.sendMessage("Unexpected direct message recieved.");
     }
 
-    OnPresenceUpdate(e) {
+    OnPresenceUpdate(op: Presence | null, np: Presence | null) {
 
-        let proceed = (n) => {
-            if (Users.get(e.user.id).previousName) {
-                return Guilds.get(e.guild.id).notify(this.client, Constants.Notifications.NAME_CHANGE, e);
+        let proceed = (n: number) => {
+            if (Users.get(op?.user?.id).previousName) {
+                return Guilds.get(op?.guild?.id).notify(this.client, Constants.Notifications.NAME_CHANGE, op, np);
             }
+            // no idea why this does
             if (n > 0) {
                 return setTimeout(() => { proceed(n - 1); }, 25);
             }
         };
 
-        if (e.user.bot) return;
+        if (op?.user?.bot) return;
         //Skarm.spam("Presence Update detected for User : "+ (e.user.id));
         proceed(100);
-    }
-
-    OnPresenceMemberUpdate(e) {
-        if (e.old.username !== e.new.username) {
-            Users.get(e.new.id).previousName = e.old.username;
-            console.log(`Old username ${e.old.username} updated to new username ${e.new.username}`);
-            //Skarm.spam(`Username update set to user object:  ${Users.get(e.new.id).previousName} is now ${e.new.username}`);
-            //Skarm.spam("OnPresenceMemberUpdate JSON object for user: "+JSON.stringify(Users.get(e.new.id)));
-            setTimeout(() => {
-                Users.get(e.new.id).previousName = undefined;
-                //Skarm.spam("Username update timeout");
-            }, 10000);
-        } else {
-            //Skarm.spam("No change detected: "+e.old.username+" -> "+ e.new.username);
-        }
     }
 
     /**
@@ -608,10 +591,11 @@ class Bot {
     }
 
     //checks if anyone's summons are triggered by the message and sends them out
-    summons(e) {
-        let content = e.message.content.toLowerCase();
-        for (let user in Users.users) {
-            let userData = Users.get(user);
+    summons(message: OmitPartialGroupDMChannel<Message<boolean>>) {
+        let content = message.content.toLowerCase();
+        for (let user in User.users) {
+            let userData = User.get(user);
+            if (!userData) continue; // should never happen at runtime
             for (let term in userData.summons) {     // look for the summons in the message
                 if (content.includes(term)) {
                     for (let ignoreTerm in userData.ignoreSummons) {  // make sure there's no ignore terms in the message
@@ -619,7 +603,7 @@ class Bot {
                             return;
                         }
                     }
-                    userData.attemptSummon(e, term);
+                    userData.attemptSummon(message, term);
                     break;
                 }
             }
@@ -627,32 +611,18 @@ class Bot {
     }
 
     // helpers
-
-
     isValidResponse(e) {
         let text = e.message.content.toLowerCase();
         return !(text.split(" ").length < this.minimumMessageReplyLength);
-    }
-
-    mentions(e, references) {
-        let text = e.message.content.toLowerCase();
-
-        for (let keyword of Object.keys(references)) {
-            if (text.includes(keyword)) {
-                return (Math.random() < references[keyword]);
-            }
-        }
-
-        return false;
     }
 
     /**
      * Gives skarm the order to save all guild, user, and ComicsCollection data
      * @param saveCode specifying the behavior of the save from Constants.SaveCodes
      */
-    save(saveCode) {
+    save(saveCode: number) {
         if (saveCode === Constants.SaveCodes.NOSAVE) {
-            this.client.disconnect();
+            this.client.destroy();
             process.exit(Constants.SaveCodes.NOSAVE);
         }
 
@@ -660,7 +630,7 @@ class Bot {
 
 
         Guilds.save();
-        Users.save();
+        User.save();
         this.comics.save();
 
         Skarm.saveLog("Beginning push to cloud storage...");
@@ -683,7 +653,7 @@ class Bot {
             if (saveCode === undefined)
                 return;
             setTimeout(() => {
-                this.client.disconnect();
+                this.client.destroy();
                 process.exit(saveCode);
             }, 2000);
         });
@@ -692,21 +662,18 @@ class Bot {
 
     saveDebug() {
         Guilds.saveDebug();
-        Users.saveDebug();
+        User.saveDebug();
     }
 
     loadDebug() {
-        Users.loadFromDebug();
+        User.loadFromDebug();
     }
 
-
-    // javascript devs would be happier if you did this with promises and async.
-    // i can't say i care enough to deal with promises and async.
     getSpaghetti() {
         return this.getSpaghettiAt(".");
     }
 
-    getSpaghettiAt(basePath) {
+    getSpaghettiAt(basePath: string) {
         let localSum = 0;
         let files = fs.readdirSync(basePath).map(f => `${basePath}/${f}`);
         for (let file of files) {
@@ -722,32 +689,11 @@ class Bot {
         return localSum;
     }
 
-    lineCount(file) {
+    lineCount(file: string) {
         return fs.readFileSync(file).toString().split("\n").length;
     }
 }
 
-module.exports = Bot;
-
 function tempFunctions() {
-    setPollMag();
-}
 
-function setPollMag() {
-    setInterval(pollMag, Constants.Time.HOURS * 8);
-    pollMag();
-}
-
-async function pollMag() {
-    if (Date.now() >= 1767225600000) return; // stop when its too late
-    let url = "https://super2026.reg.magfest.org/preregistration/form";
-    let res = await fetch(url);
-    let text = await res.text();
-
-    if (text.includes("sold out.")) {
-        Skarm.sendMessage("1435440389816320121", "still sold out...");
-    } else {
-        await Skarm.sendMessageDelay("1435440389816320121", `<@&1435440670113271840> A different screen has appeared! ${url}`);
-        await Skarm.sendMessageDelay("1435440389816320121", `${text.substring(0, 1990)}`);
-    }
 }
