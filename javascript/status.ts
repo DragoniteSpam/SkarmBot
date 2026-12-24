@@ -1,5 +1,5 @@
 "use strict";
 
-module.exports = {
+export let Status = {
     SUCCESS:            0x0001,
 };

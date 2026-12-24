@@ -13,7 +13,8 @@ module.exports = {
         category: "web",
 
         execute(bot, e, userData, guildData) {
-            Web.google(bot, e, Skarm.commandParamString(e.message.content));
+            let url = Web.google(Skarm.commandParamString(e.message.content));
+            Skarm.sendMessageDelay(e.message.channel, url);
         },
         
         help(bot, e) {

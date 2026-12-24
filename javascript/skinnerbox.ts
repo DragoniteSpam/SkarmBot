@@ -3,7 +3,7 @@
 const EXP_BASE = 1.6;
 const EXP_OFFSET = 100;
 const EXP_SCALE = 50;
-const EXPREQ = [
+export const EXPREQ = [
     100,        255,        475,        770,        1150,
     1625,       2205,       2900,       3720,       4675,
     5775,       7030,       8450,       10045,      11825,
@@ -26,15 +26,12 @@ const EXPREQ = [
     1689200,    1740180,    1792175,    1845195,    1899250
 ];
 
-module.exports = {
-    getLevel: function(exp) {
-		let lvl = 0;
-		while(EXPREQ[lvl++] < exp);
-        return --lvl;
-    },
-    
-    getMinEXP: function(level) {
-        return EXPREQ[level];
-    },
-	EXPREQ,
-};
+export function getLevel(exp: number) {
+    let lvl = 0;
+    while(EXPREQ[lvl++] < exp);
+    return --lvl;
+}
+
+export function getMinEXP(level: number) {
+    return EXPREQ[level];
+}
