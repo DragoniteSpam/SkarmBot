@@ -3,12 +3,8 @@
  */
 
 "use strict";
-const Skarm = require("../skarm.js");
-const Constants = require("../constants.js");
-const Permissions = require("../permissions.js");
-const Skinner = require("../skinnerbox.js");
-const User = require("../user.js");
-const { parseCronExpression } = require("cron-schedule");
+import { parseCronExpression } from "cron-schedule";
+import { Constants } from "../constants";
 
 /**
  * since classes are serialized for Guilds.save, 
@@ -17,10 +13,13 @@ const { parseCronExpression } = require("cron-schedule");
  * 
  * It also doesn't need to be saved as it gets reset when skarm restarts
  */
-let subIntervals = {};
+let subIntervals: { [guildID: string]: NodeJS.Timeout } = {};
 
-class Icon {
-    constructor(self) {
+export class Icon {
+    cron: string;
+    url: string;
+    name: string;
+    constructor(self: Icon) {
         this.cron = self.cron || "";
         this.url = self.url || "";
         this.name = self.name || "";
@@ -45,8 +44,8 @@ class Icon {
         return true;
     }
 
-    async uploadToGuild(guildId) {
-        let guild = Constants.client.Guilds.get(guildId);
+    async uploadToGuild(guildId: string) {
+        let guild = await Constants.client.guilds.fetch(guildId);
         let name = undefined;
         let icon = this.isValidUrl();
         if (!icon) return;
@@ -66,13 +65,15 @@ class Icon {
         // TODO: check for perms
 
         // upload the icon to discord
-        await guild.edit(name, buffer);
+        await guild.edit({ name, icon: buffer });
         return true;
     }
 
-    isDue(fromDate = new Date()) {
+    isDue(fromDate = new Date()): boolean {
         let cron = this.isValidCron();
         let now = new Date();
+        if (!cron) return false;
+
         if (cron.getNextDate(fromDate) <= now) {
             return true;
         }
@@ -85,13 +86,18 @@ class Icon {
     }
 }
 
-class IconRotator {
-    constructor(self, guildId) {
-        self ??= {}; // for initialization
-        this.channels = self.channels || [];                  // list of channel ID's
-        this.lastUpdatedTime = self.lastUpdatedTime || 0;     // Unix timestamp of last run
-        this.enabled = self.enabled || true;                  // turns the feature on and off without data destruction
-        this.icons = (self.icons || []).map(i => new Icon(i));
+export class IconRotator {
+    channels: string[];
+    lastUpdatedTime: number;
+    enabled: boolean;
+    icons: Icon[];
+    guildId: string;
+
+    constructor(self: IconRotator | undefined, guildId: string) {
+        this.channels = self?.channels || [];                  // list of channel ID's
+        this.lastUpdatedTime = self?.lastUpdatedTime || 0;     // Unix timestamp of last run
+        this.enabled = self?.enabled || true;                  // turns the feature on and off without data destruction
+        this.icons = (self?.icons || []).map(i => new Icon(i));
         this.guildId = guildId;
 
         // initial rotation after a presumed outage or update
@@ -115,11 +121,13 @@ class IconRotator {
 
     getNextState() {
         let validIcons = this.getValidIcons();
-        let next = validIcons.map(icon => {
-            let cron = icon.isValidCron();
-            let date = cron.getNextDate(new Date);
-            return { cron, date, icon };
-        })
+        let next = validIcons
+            .filter(icon => icon.isValidCron())
+            .map(icon => {
+                let cron = icon.isValidCron();
+                let date = cron!.getNextDate(new Date);
+                return { cron, date, icon };
+            })
             .sort((a, b) => a.date.getTime() - b.date.getTime())[0];
 
         let upcomingTime = next.date;
@@ -132,9 +140,10 @@ class IconRotator {
         let validIcons = this.getValidIcons();
         // console.log(`[IconRotator] catching up among ${validIcons.length} valid icons`);
         return validIcons
+            .filter(icon => icon.isValidCron())
             .map(icon => {
                 let cron = icon.isValidCron();
-                let date = cron.getPrevDate(new Date);
+                let date = cron!.getPrevDate(new Date);
                 return { cron, date, icon };
             })
             .sort((a, b) => {
@@ -161,7 +170,7 @@ class IconRotator {
         this.updateTimestamp(response);
     }
 
-    async updateTimestamp(response) {
+    async updateTimestamp(response: Promise<true | undefined> | undefined) {
         if (!response) return;
 
         // if an upload was made, update the last updated timestamp
@@ -171,7 +180,7 @@ class IconRotator {
     }
 }
 
-function isValidUrl(url) {
+export function isValidUrl(url: string) {
     // imgur-only URLs
     let regex = /https:\/\/imgur\.com\/[\w]+/;
     // console.log(`Matching ${url} against ${regex}`);
@@ -179,9 +188,3 @@ function isValidUrl(url) {
     // console.log(`Result: ${match}`);
     return match?.[0];
 }
-
-module.exports = {
-    IconRotator,
-    Icon,
-    isValidUrl
-};

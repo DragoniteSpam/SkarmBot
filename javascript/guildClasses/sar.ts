@@ -8,11 +8,6 @@
  */
 
 "use strict";
-const Skarm = require("../skarm.js");
-const Constants = require("../constants.js");
-const Permissions = require("../permissions.js");
-const Skinner = require("../skinnerbox.js");
-const Users = require("../user.js");
 
 let linkVariables = function (sarGroup) {
     if(sarGroup.roles === undefined) sarGroup.roles = { };
@@ -230,8 +225,13 @@ let linkFunctions = function (sarGroup){
 }
 
 
-class SarGroup {
-    constructor(guildId, groupName, max= 0) {
+export class SarGroup {
+    name: string;
+    guildId: string;
+    max: number;
+    roles: {};
+    
+    constructor(guildId: string, groupName: string, max= 0) {
         this.name = groupName;
         this.guildId = guildId; // the GUID of the guild
 
@@ -255,5 +255,3 @@ class SarGroup {
         linkFunctions(sarGroup);
     }
 }
-
-module.exports = SarGroup;

@@ -3,11 +3,10 @@
  */
 
 "use strict";
-const Skarm = require("../skarm.js");
-const Constants = require("../constants.js");
-const Permissions = require("../permissions.js");
-const Skinner = require("../skinnerbox.js");
-const User = require("../user.js");
+
+import { Constants } from "../constants";
+import { Skarm } from "../skarm";
+import { User } from "../user";
 
 /**
  * since classes are serialized for Guilds.save, 
@@ -16,14 +15,20 @@ const User = require("../user.js");
  * 
  * It also doesn't need to be saved as it gets reset when skarm restarts
  */
-let subIntervals = {};
+let subIntervals: { [guildID: string]: NodeJS.Timeout } = {};
 
 
-class BirthdayAnnouncer {
-    constructor(self, guildId) {
-        self ??= {}; // for initialization
-        this.channels = self.channels || [];  // list of channel ID's
-        this.lastRun = self.lastRun || "0000-00-00";
+export class BirthdayAnnouncer {
+    // list of channel ID's
+    channels: string[];
+
+    // ISO Date
+    lastRun: string;
+
+    guildId: string;
+    constructor(self: BirthdayAnnouncer | undefined, guildId: string) {
+        this.channels = self?.channels || [];
+        this.lastRun = self?.lastRun || "0000-00-00";
         this.guildId = guildId;
         let tis = this;
         subIntervals[guildId] = setInterval(() => {
@@ -31,7 +36,7 @@ class BirthdayAnnouncer {
         }, 1 * Constants.Time.HOURS);  // run every hour just to make sure we cover everyone in case of an outage
     }
 
-    enable(channelId) {
+    enable(channelId: string) {
         /**
          * @returns true if the channel was added, false if it was already present
          */
@@ -42,7 +47,7 @@ class BirthdayAnnouncer {
         return true;
     }
 
-    disable(channelId) {
+    disable(channelId: string) {
         /**
          * @returns true if the channel was removed, false if it wasn't there before
          */
@@ -56,8 +61,8 @@ class BirthdayAnnouncer {
     /**
      * Resets the daily lockout to avoid double-announcing birthdays
      */
-    reset(){
-        this.lastRun = "000-00-00";
+    reset() {
+        this.lastRun = "0000-00-00";
     }
 
     async announce() {
@@ -76,9 +81,9 @@ class BirthdayAnnouncer {
         }
 
         // find the proper members
-        let enMem = this.getEnabledMembers();
+        let enMem = await this.getEnabledMembers();
         let members = enMem
-            .filter(sUser => sUser.birthday.includes(monthDayString));   // extract just the users whose birthday is today (matches month and day)
+            .filter(sUser => sUser?.birthday?.includes(monthDayString));   // extract just the users whose birthday is today (matches month and day)
         // console.log(`Found ${members.length} whose birthday is today from ${enMem.length} enabled guild members!`)
         // console.log(`${enMem.map(m=>m.birthday)} enabled guild members!`)
 
@@ -94,19 +99,19 @@ class BirthdayAnnouncer {
 
     }
 
-    getEnabledMembers() {
-        let guild = Constants.client.Guilds.get(this.guildId);
+    async getEnabledMembers() {
+        let guild = await Constants.client.guilds.fetch(this.guildId);
         if (!guild) {
             Skarm.spam(`Null guild object on ID:${this.guildId}`);
             return [];
         }
-        let members = guild.members                     // get all the members in the discord guild
+        let members = guild.members.cache               // get all the members in the discord guild
             .map(member => User.get(member.id))         // match them to skarm's User class instances
             .filter(sUser => sUser.birthday && sUser.birthdayAllowedGuilds[this.guildId]);   // extract just the ones that agreed to announce their birthdays here and have actually set a date
         return members;
     }
 
-    getRandomEmojis(num) {
+    getRandomEmojis(num: number) {
         return (new Array(num).fill("")).map(_ => this.getRandomBdayEmoji()).join(" ");
     }
 
@@ -121,5 +126,3 @@ class BirthdayAnnouncer {
         return emojis[Math.floor(Math.random() * emojis.length)];
     }
 }
-
-module.exports = BirthdayAnnouncer;

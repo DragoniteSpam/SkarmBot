@@ -9,14 +9,14 @@
  */
 
 "use strict";
-const Skarm = require("../skarm.js");
-const Constants = require("../constants.js");
-const Guilds = require("../guild.js");
+
+import { Constants } from "../constants";
+import { Skarm } from "../skarm";
 
 const DISABLED_FLAG = "DISABLED";
 const MAX_PIN_COUNT = 50; // default max mins
 
-let linkVariables = function (autoPin) {
+let linkVariables = function (autoPin: AutoPin) {
     autoPin.directForwarding ??= { };
     autoPin.defaultForward   ??= undefined;
     autoPin.maxPinCount      ??= MAX_PIN_COUNT;
@@ -24,28 +24,28 @@ let linkVariables = function (autoPin) {
     autoPin.guildId          ??= "object recovered by linker.  Field unrecoverable.";
 }
 
-let linkFunctions = function (autoPin){
-    autoPin.getForward = function(channelId){
+let linkFunctions = function (autoPin: AutoPin){
+    autoPin.getForward = function(channelId: string){
         let forward = autoPin.enabled && autoPin.getDirectForward(channelId) || autoPin.getDefaultForward();
         if (forward !== DISABLED_FLAG){
             return forward;
         }
     };
 
-    autoPin.setDirectForward = function (source, destination) {
+    autoPin.setDirectForward = function (source: string, destination: string) {
         autoPin.directForwarding[source] = destination;
     };
 
-    autoPin.getDirectForward = function(channelId) {
+    autoPin.getDirectForward = function(channelId: string) {
         return autoPin.directForwarding[channelId];
     }
 
-    autoPin.isChannelEnabled = function (channelId) {
+    autoPin.isChannelEnabled = function (channelId: string) {
         let dst = autoPin.directForwarding[channelId];
         return dst && dst !== DISABLED_FLAG;
     }
 
-    autoPin.disableDirectForward = function (channelId) {
+    autoPin.disableDirectForward = function (channelId: string) {
         let fwd = autoPin.getDirectForward(channelId);
         if (fwd) {
             delete autoPin.directForwarding[channelId];
@@ -148,9 +148,16 @@ let linkFunctions = function (autoPin){
     };
 }
 
-class AutoPin {
+type Destination = string;
 
-    constructor(guildId) {
+class AutoPin {
+    directForwarding: {[source: string]: Destination};
+    defaultForward?: string;
+    maxPinCount: number;
+    enabled: boolean;
+    guildId: string;
+
+    constructor(guildId: string) {
         /**
          * A table that maps source channels to destination channels or "disabled"
          */
@@ -184,7 +191,7 @@ class AutoPin {
         AutoPin.initialize(this);
     }
 
-    static initialize(autoPin){
+    static initialize(autoPin: AutoPin){
         linkVariables(autoPin);
         linkFunctions(autoPin);
     }
