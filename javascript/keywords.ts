@@ -1,15 +1,25 @@
 "use strict";
-const Skarm = require("./skarm.js");
-const Constants = require("./constants.js");
 
-module.exports = {
+import { Message } from "discord.js";
+import { User } from "./user";
+import { Skarm } from "./skarm";
+import { Constants } from "./constants";
+
+export type Keyword = {
+    aliases: string[];
+    standalone: boolean;
+    odds: number;   // [0,1] probability of event
+    execute(e: {_userData: User, message: Message<true>}): void;
+}
+
+export let Keywords: {[keyword: string]: Keyword} = {
     Hug: {
         aliases: ["hug", "hugs"],
         standalone: true,
         odds: 0.1,
 
-        execute(bot, e) {
-            Skarm.sendMessageDelay(e.message.channel, "_hugs " + e._userData.getName(e) + "_");
+        execute(e: { _userData: User, message: Message<true> }) {
+            Skarm.sendMessageDelay(e.message.channel, "_hugs " + e._userData.getName(e.message) + "_");
         },
     },
     Sandwich: {
@@ -17,8 +27,8 @@ module.exports = {
         standalone: true,
         odds: 0.1,
 
-        execute(bot, e) {
-            Skarm.sendMessageDelay(e.message.channel, "_steals " + e._userData.getName(e) + "'s sandwich_");
+        execute(e: { _userData: User, message: Message<true> }) {
+            Skarm.sendMessageDelay(e.message.channel, "_steals " + e._userData.getName(e.message) + "'s sandwich_");
         },
     },
     Sandvich: {
@@ -26,8 +36,8 @@ module.exports = {
         standalone: true,
         odds: 0.25,
 
-        execute(bot, e) {
-            Skarm.sendMessageDelay(e.message.channel, "_steals " + e._userData.getName(e) + "'s sandvich_");
+        execute(e: { _userData: User, message: Message<true> }) {
+            Skarm.sendMessageDelay(e.message.channel, "_steals " + e._userData.getName(e.message) + "'s sandvich_");
         },
     },
     Balance: {
@@ -35,7 +45,7 @@ module.exports = {
         standalone: false,
         odds: 0.5,
 
-        execute(bot, e) {
+        execute(e: { _userData: User, message: Message<true> }) {
             Skarm.sendMessageDelay(e.message.channel, "as all things should be");
         },
     },
@@ -44,8 +54,8 @@ module.exports = {
         standalone: false,
         odds: 0.75,
 
-        execute(bot, e) {
-            Skarm.sendMessageDelay(e.message.channel, new Date(Date.now() * 2 * Math.random()));
+        execute(e: { _userData: User, message: Message<true> }) {
+            Skarm.sendMessageDelay(e.message.channel, (new Date(Date.now() * 2 * Math.random())).toLocaleDateString('sv-en'));
         },
     },
     Thanks: {
@@ -53,7 +63,7 @@ module.exports = {
         standalone: false,
         odds: 0.9,
 
-        execute(bot, e) {
+        execute(e: { _userData: User, message: Message<true> }) {
             Skarm.sendMessageDelay(e.message.channel, "no problem, buddy");
         },
     },
@@ -62,7 +72,7 @@ module.exports = {
         standalone: false,
         odds: 1,
 
-        execute(bot, e) {
+        execute(e: { _userData: User, message: Message<true> }) {
             Skarm.sendMessageDelay(e.message.channel, "_stabs dragonite_");
         },
     },
@@ -71,8 +81,8 @@ module.exports = {
         standalone: false,
         odds: 0.1,
 
-        execute(bot, e) {
-            Skarm.sendMessageDelay(e.message.channel, "_steals " + e._userData.getName(e) + "'s cookies_");
+        execute(e: { _userData: User, message: Message<true> }) {
+            Skarm.sendMessageDelay(e.message.channel, "_steals " + e._userData.getName(e.message) + "'s cookies_");
         },
     },
     Debug: {
@@ -80,7 +90,7 @@ module.exports = {
         standalone: false,
         odds: 0.3,
 
-        execute(bot, e) {
+        execute(e: { _userData: User, message: Message<true> }) {
             Skarm.sendMessageDelay(e.message.channel, "the bugs didn't go away, they just got better at hiding");
         },
     },
@@ -89,7 +99,7 @@ module.exports = {
         standalone: true,
         odds: 0.3,
 
-        execute(bot, e) {
+        execute(e: { _userData: User, message: Message<true> }) {
             Skarm.sendMessageDelay(e.message.channel, "it is critical that we send an attack group there immediately. it is a system we cannot afford to lose.");
         },
     },
@@ -98,7 +108,7 @@ module.exports = {
         standalone: true,
         odds: 0.9,
 
-        execute(bot, e) {
+        execute(e: { _userData: User, message: Message<true> }) {
             Skarm.sendMessageDelay(e.message.channel, "The first rule of Fight Club is: you do not talk about Fight Club.");
         },
     },
@@ -107,7 +117,7 @@ module.exports = {
         standalone: true,
         odds: 0.9,
 
-        execute(bot, e) {
+        execute(e: { _userData: User, message: Message<true> }) {
             Skarm.sendMessageDelay(e.message.channel, "The second rule of Fight Club is: you DO NOT talk about Fight Club!");
         },
     },
@@ -116,36 +126,36 @@ module.exports = {
         standalone: false,
         odds: 1,
 
-        execute(bot, e) {
-            let head = "<:skarmhead:422560671574523904>";
-            let blank = "<:background:448285187550347275>";
+        execute(e: { _userData: User, message: Message<true> }) {
+            let head = Constants.Lightsabers.Head;
+            let blank = Constants.Lightsabers.Blank;
 
             let titlesCollection = {
-                "king"       : 1,
-                "queen"      : 1,
-                "president"  : 1,
-                "dictator"   : 1,
-                "emperor"    : 1,
-                "general"    : 1,
-                "chancellor" : 1,
-                "guru"       : 1,
-                "janitor"    : 1,
-                "commander"  : 1,
-                "captain"    : 1,
-                "commodore"  : 1,
-                "marshal"    : 1,
-                "doctor"     : 1,
-                "senator"    : 1,
+                "king": 1,
+                "queen": 1,
+                "president": 1,
+                "dictator": 1,
+                "emperor": 1,
+                "general": 1,
+                "chancellor": 1,
+                "guru": 1,
+                "janitor": 1,
+                "commander": 1,
+                "captain": 1,
+                "commodore": 1,
+                "marshal": 1,
+                "doctor": 1,
+                "senator": 1,
             };
 
-            let sabers = e._constants.Lightsabers;
+            let sabers = Constants.Lightsabers;
 
-            let refName = e._userData.getName(e).toLowerCase();
+            let refName = e._userData.getName(e.message).toLowerCase();
 
             // set the user's title if they have one in their name
             let userTitle = "general";
             for (let title in titlesCollection) {
-                if (refName.includes(title) || e.message.member.nick && e.message.member.nick.toLowerCase().includes(title)) {
+                if (refName.includes(title) || e.message.author.displayName?.toLowerCase()?.includes(title)) {
                     userTitle = title;
                     refName = refName.replace(title, "");        // remove the title from their name to avoid redundancy
                 }
@@ -164,14 +174,9 @@ module.exports = {
                     if (1)
                         return sabers.Hilts.Left;
                 } catch (e) {
-                    Skarm.spam((sabers));
+                    Skarm.spam(JSON.stringify(sabers));
                 }
-                let colors = [
-                    "<:redlightsaberyx:455820731775844367>",
-                    "<:greenlightsaberyx:422559631030878209>",
-                    "<:bluelightsaberyx:422558517287845889>",
-                    "<:Purplelightsaberymx:455819615440732171>"
-                ];
+                let colors = Object.values(Constants.Lightsabers.Left);
                 return colors[Math.floor(Math.random() * colors.length)];
             }
 
@@ -180,18 +185,13 @@ module.exports = {
                     if (1)
                         return sabers.Hilts.Right;
                 } catch (e) {
-                    Skarm.spam((sabers));
+                    Skarm.spam(JSON.stringify(sabers));
                 }
-                let colors = [
-                    "<:redlightsaberyx:455820732228698122>",
-                    "<:greenlightsaberyx:422559630741340171>",
-                    "<:bluelightsaberyx:422558517589704704>",
-                    "<:Purplelightsaberyx:455819615071633422>"
-                ];
+                let colors = Object.values(Constants.Lightsabers.Right);                
                 return colors[Math.floor(Math.random() * colors.length)];
             }
 
-            function recursiveEdits(message, i) {
+            function recursiveEdits(message: Message, i: number) {
                 if (!message.content.toLowerCase().includes("hilt")) return;
                 setTimeout(() => {
                     if (i % 2) {//Left start
@@ -206,10 +206,10 @@ module.exports = {
             if (refName.toLowerCase().includes("master")) {
                 content = "**" + refName.toUpperCase() + "\nYou are a bold one.**\n" +
                     randomLeft() + randomLeft() + blank + randomRight() + randomRight() + "\n" +
-                    randomLeft() + randomLeft() + head  + randomRight() + randomRight() + "\n" +
+                    randomLeft() + randomLeft() + head + randomRight() + randomRight() + "\n" +
                     randomLeft() + randomLeft() + blank + randomRight() + randomRight() + "\n"
             }
-            e.message.channel.sendMessage(content).then(r => {
+            e.message.channel.send(content).then(r => {
                 recursiveEdits(r, Math.floor(Math.random() * 2));
             });
         },

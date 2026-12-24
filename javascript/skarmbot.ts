@@ -6,17 +6,16 @@ import { Client, Guild, GuildBan, GuildMember, Message, MessageReaction, OmitPar
 // for delegating work on events
 import fs from "fs";
 
-import { ShantyCollection } from "./shanties.js";
-import Skarm from "./skarm.js";
-import { Constants } from "./constants.js";
-import Commands from "./commands.js";
-import Keywords from "./keywords.js";
-import {ComicsCollection} from "./comics.js";
+import { ShantyCollection } from "./shanties";
+import { Constants } from "./constants";
+import Commands from "./commands";
 import { spawn } from "child_process";
-import Permissions from "./permissions.js";
 
-import { Guild as Guilds } from "./guild.js";
-import { User } from "./user.js";
+import { Guild as Guilds } from "./guild";
+import { User } from "./user";
+import { ComicsCollection } from "./comics";
+import { Keyword, Keywords } from "./keywords";
+import { Skarm } from "./skarm";
 
 export class SkarmBot {
     version: number;
@@ -42,7 +41,7 @@ export class SkarmBot {
      */
     toBeDeletedCache: { [key: string]: { senderID: string; self: boolean; timeout: any } };
     mapping: any;
-    keywords: any;
+    keywords: {[alias: string]: Keyword};
     games: string[];
     game: number;
     timer30min: NodeJS.Timeout;
@@ -253,11 +252,11 @@ export class SkarmBot {
         if (message.channel.isDMBased()) {
             this.OnDirectMessage(message);
         } else {
-            this.OnGuildMessage(message);
+            this.OnGuildMessage(message as Message<true>);
         }
     }
 
-    OnGuildMessage(message: OmitPartialGroupDMChannel<Message<boolean>>) {
+    OnGuildMessage(message: Message<true>) {
         if (message.channel.isDMBased()) return;
         let userData = User.get(message.author.id);
         let guildData = Guilds.get(message.channel.guild.id);
@@ -368,17 +367,13 @@ export class SkarmBot {
                 continue;
             }
 
-            /**
-             * This is a hacked together fix because as of 51/02/22, the module keywords.js is not properly reading the require(Constants) line at the head of its own file within functions
-             * As a consequence of this, the constants are injected as a property of the message creation event.
-             * This was done as a sub-property of the message creation event to avoid restructuring keyword.execute parameters for every command as hopefully a fix will quickly be found for this.
-             * @type {Constants}
-             * @private
-             */
-            e._constants = Constants;
-            e._userData = userData;
+            let e = {
+                _constants : Constants,
+                _userData : userData,
+                message
+            };
 
-            keyword.execute(this, e, userData, guildData);
+            keyword.execute(e);
             return true;
         }
 
@@ -591,7 +586,7 @@ export class SkarmBot {
     }
 
     //checks if anyone's summons are triggered by the message and sends them out
-    summons(message: OmitPartialGroupDMChannel<Message<boolean>>) {
+    summons(message: Message<boolean>) {
         let content = message.content.toLowerCase();
         for (let user in User.users) {
             let userData = User.get(user);

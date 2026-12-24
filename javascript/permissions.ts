@@ -1,6 +1,6 @@
 "use strict";
 
-module.exports = {
+export let Permissions = {
     NOT_IN_GUILD:           0x0000,
     RESTIRCTED:             0x0001,
     BASE:                   0x0002,

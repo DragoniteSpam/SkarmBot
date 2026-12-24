@@ -1,8 +1,9 @@
 "use strict";
 
-import { APIEmbed, Message, PermissionFlagsBits, TextChannel } from "discord.js";
+import { APIEmbed, GuildTextBasedChannel, Message, PermissionFlagsBits, TextChannel } from "discord.js";
 import { Constants } from "./constants.js";
-import Permissions from "./permissions.js";
+import { Permissions } from "./permissions.js";
+import { Keyword } from "./keywords.js";
 
 // Static methods. Static methods everywhere.
 export class Skarm {
@@ -153,10 +154,12 @@ ${message}
         return true;
     }
 
-    static async validateChannel(channel: string | TextChannel | null): Promise<TextChannel | void> {
+    static async validateChannel(
+        channel: string | TextChannel | GuildTextBasedChannel | null
+    ): Promise<TextChannel | GuildTextBasedChannel | void> {
         if (channel === null) return;
 
-        let textChannel: TextChannel;
+        let textChannel: TextChannel | GuildTextBasedChannel;
         if (typeof (channel) === "string") {
             textChannel = await Constants.client.channels.fetch(channel) as TextChannel;
             if (!textChannel) return;
@@ -176,7 +179,7 @@ ${message}
     }
 
     static async sendMessageDelay(
-        channel: string | TextChannel | null,
+        channel: string | TextChannel | GuildTextBasedChannel | null,
         text: string,
         tts: boolean = false,
         obj: APIEmbed | undefined = undefined,
@@ -194,7 +197,7 @@ ${message}
     }
 
     static async sendMessage(
-        channel: string | TextChannel | null,
+        channel: string | TextChannel | GuildTextBasedChannel | null,
         text: string,
         tts: boolean,
         obj: APIEmbed | undefined = undefined,
@@ -367,10 +370,10 @@ ${message}
         return { cmd: mapping, help: helpMapping, unaliased: raw };
     }
 
-    static addKeywords(keywords: { [x: string]: any; }) {
+    static addKeywords(keywords: { [keyword: string]: Keyword; }) {
         // keywords are similar to commands, but minus the prefix and the
         // documentation
-        let mapping = {};
+        let mapping: {[alias: string]: Keyword} = {};
 
         for (let kwd in keywords) {
             for (let alias of keywords[kwd].aliases) {

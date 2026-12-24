@@ -1,11 +1,11 @@
 "use strict";
 
-import { Client, Message, OmitPartialGroupDMChannel } from "discord.js";
+import { Client, Message } from "discord.js";
 
 import fs from "fs";
-import {Encrypt} from "./encryption.js";
-import Skarm from "./skarm.js";
-import { Constants } from "./constants.js";
+import { Encrypt } from "./encryption";
+import { Skarm } from "./skarm";
+import { Constants } from "./constants";
 
 const userdb = "../skarmData/users.penguin";
 const USER_DIR = `../skarmData/users`;
@@ -140,7 +140,7 @@ export class User {
             });
         } catch (error) {
             console.trace(error);
-            Skarm.logError(error);
+            Skarm.logError(`${error}`);
         }
     }
 
@@ -231,7 +231,7 @@ export class User {
         return terms.sort().join(", ");
     }
 
-    async attemptSummon(message: OmitPartialGroupDMChannel<Message<boolean>>, term: string) {
+    async attemptSummon(message: Message<boolean>, term: string) {
         if (message.channel.isDMBased()) return;
         let userData = await User.getData(this.id);
         // you must be in the same channel
@@ -272,8 +272,8 @@ export class User {
         return !!userData.memberOf(guildData);
     };
 
-    getName(message: { member: { name: string; }; }) {
-        return (user.nickName || message.member.name);
+    getName(message: Message<boolean>) {
+        return (this.nickName || message.author.displayName);
     };
 
     /**

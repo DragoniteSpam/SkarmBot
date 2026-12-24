@@ -1,9 +1,6 @@
 "use strict";
-const fs = require("fs");
-const Skarm = require("./skarm.js");
-const Constants = require("./constants.js");
 
-class ShantyCollection {
+export class ShantyCollection {
     constructor() {
         this.scan();              // populate shanty list
         this.shanties = ShantyCollection.shanties;
@@ -50,7 +47,7 @@ class ShantyCollection {
     }
 }
 
-class Shanty {
+export class Shanty {
     constructor(filename) {
         this.filename = filename;
         this.lines = fs.readFileSync("data/shanties/" + filename).toString().split('\n');
@@ -71,7 +68,7 @@ class Shanty {
     }
 }
 
-class ShantyIterator {
+export class ShantyIterator {
     constructor(iterator){
         ShantyIterator.linkFunctions(this);
         if(iterator) {
@@ -118,10 +115,4 @@ class ShantyIterator {
         }
 
     }
-}
-
-module.exports = {
-    ShantyCollection,
-    Shanty,
-    ShantyIterator
 }
