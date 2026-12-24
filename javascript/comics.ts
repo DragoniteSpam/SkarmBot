@@ -1,5 +1,8 @@
 "use strict";
 
+import { readdirSync } from "fs";
+import { ComicNotifier } from "./notificationServices/_comic_base_class";
+
 /**
  * Comics
  * 
@@ -7,26 +10,26 @@
  * that allows for scalable onboarding of many comic classes
  */
 
-const fs = require("fs");
 
-class ComicsCollection {
-    static initialize (bot) {
-        ComicsCollection.comicClasses = { };
-        ComicsCollection.comics = { };
-        ComicsCollection.signatures = [ ];
-        let dir = fs.readdirSync("./javascript/notificationServices/")
-                    .filter(filename => filename[0] != "_")
-                    .map(f => f.split(".")[0]);
-        
+export class ComicsCollection {
+    static comics: { [key: string]: ComicNotifier };
+    static signatures: string[];
+    static initialize() {
+        ComicsCollection.comics = {};
+        ComicsCollection.signatures = [];
+        let dir = readdirSync("./javascript/notificationServices/")
+            .filter(filename => filename[0] != "_")
+            .map(f => f.split(".")[0]);
+
         for (let file of dir) {
-            ComicsCollection.comicClasses[file] = require("./notificationServices/" + file);
-            ComicsCollection.comics[file] = new ComicsCollection.comicClasses[file](bot);
+            let _class = require("./notificationServices/" + file);
+            ComicsCollection.comics[file] = new _class();
             let signature = ComicsCollection.comics[file].signature;
             console.log(`[ComicsCollection] Initialized comic: ${file} (${signature})`);
             ComicsCollection.signatures.push(signature);
         }
 
-        console.log(`[ComicsCollection] Initialized ${Object.keys(ComicsCollection.comicClasses).length} notification services.`);
+        console.log(`[ComicsCollection] Initialized ${Object.keys(ComicsCollection.comics).length} notification services.`);
         return ComicsCollection;
     }
 
@@ -34,25 +37,25 @@ class ComicsCollection {
         return ComicsCollection.signatures;
     }
 
-    static get (target) {
-        if(!target) return null;
+    static get(target?: string) {
+        if (!target) return null;
         console.log("Requested", target, "from comics collection:", Object.keys(ComicsCollection.comics));
         return ComicsCollection.comics[target] || ComicsCollection.comics[target.toLowerCase()];
     }
 
-    static poll (target=undefined) {
+    static poll(target?: string) {
         let comic = ComicsCollection.get(target);
-        if(comic) {
+        if (comic) {
             comic._poll();
         } else {
-            for(let c in ComicsCollection.comics){
+            for (let c in ComicsCollection.comics) {
                 ComicsCollection.comics[c]._poll();
             }
         }
     }
 
-    static poisonPill (target = undefined) {
-        if(target) {
+    static poisonPill(target?: string) {
+        if (target) {
             return ComicsCollection.comics[target].poisonPill();
         }
         for (let comic in ComicsCollection.comics) {
@@ -60,8 +63,8 @@ class ComicsCollection {
         }
     }
 
-    static save (target = undefined) {
-        if(target) {
+    static save(target?: string) {
+        if (target) {
             return ComicsCollection.comics[target].save();
         }
         for (let comic in ComicsCollection.comics) {
@@ -70,4 +73,3 @@ class ComicsCollection {
     }
 }
 
-module.exports = ComicsCollection;
