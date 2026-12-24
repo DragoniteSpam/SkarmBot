@@ -43,7 +43,7 @@ module.exports = {
             }
 
             //mention => toggle
-            let member = Skarm.extractUser(words[0]);
+            let member = await Skarm.extractUser(words[0]);
 
             Skarm.log("Toggling state of: " + member);
 

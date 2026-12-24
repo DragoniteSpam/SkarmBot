@@ -11,7 +11,7 @@ import Skarm from "./skarm.js";
 import { Constants } from "./constants.js";
 import Commands from "./commands.js";
 import Keywords from "./keywords.js";
-import ComicsCollection from "./comics.js";
+import {ComicsCollection} from "./comics.js";
 import { spawn } from "child_process";
 import Permissions from "./permissions.js";
 
@@ -65,7 +65,7 @@ export class SkarmBot {
 
         this.shanties = new ShantyCollection();
 
-        this.comics = ComicsCollection.initialize(this);
+        this.comics = ComicsCollection.initialize();
 
         this.toBeDeletedCache = {};
 
@@ -118,7 +118,7 @@ export class SkarmBot {
                         Skarm.logError(err);
                     }
                 });
-                Constants.Channels.DELETED.sendMessage(string + " <#" + message.channel.id + ">");
+                Constants.Channels.DELETED.send(string + " <#" + message.channel.id + ">");
             }
         }
     }

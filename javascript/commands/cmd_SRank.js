@@ -41,7 +41,7 @@ module.exports = {
                     target = param[0];
                 }
 
-                target = Skarm.extractUser(target);
+                target = await Skarm.extractUser(target);
             }
 
             if (!guildData.hasPermissions(userData, Permissions.MOD)) {

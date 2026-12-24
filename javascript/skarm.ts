@@ -1,10 +1,8 @@
 "use strict";
 
-const fs = require("fs");
 import { APIEmbed, Message, PermissionFlagsBits, TextChannel } from "discord.js";
 import { Constants } from "./constants.js";
-const Permissions = require("./permissions.js");
-const discordie = require("discordie");
+import Permissions from "./permissions.js";
 
 // Static methods. Static methods everywhere.
 export class Skarm {
@@ -152,7 +150,6 @@ ${message}
             }
         }
 
-
         return true;
     }
 
@@ -178,9 +175,15 @@ ${message}
         return textChannel;
     }
 
-    static async sendMessageDelay(channel: string | TextChannel | null, text: string, tts: boolean | undefined, obj: APIEmbed | undefined, promiseHandler: ((msg: Message<true>) => void) | undefined) {
+    static async sendMessageDelay(
+        channel: string | TextChannel | null,
+        text: string,
+        tts: boolean = false,
+        obj: APIEmbed | undefined = undefined,
+        promiseHandler: ((msg: Message<true>) => void) | undefined = undefined
+    ) {
         let textChannel = await this.validateChannel(channel);
-        if(!textChannel) return;
+        if (!textChannel) return;
         textChannel?.sendTyping(); // null guard
         return new Promise((resolve, reject) => {
             setTimeout(function () {
@@ -190,21 +193,30 @@ ${message}
         })
     }
 
-    static async sendMessage(channel: string | TextChannel | null, text: string , tts: boolean, obj: APIEmbed, promiseHandler: (msg: Message<true>) => void) {
+    static async sendMessage(
+        channel: string | TextChannel | null,
+        text: string,
+        tts: boolean,
+        obj: APIEmbed | undefined = undefined,
+        promiseHandler: ((msg: Message<true>) => void) | undefined = undefined
+    ) {
         let textChannel = await this.validateChannel(channel);
-        if(!textChannel) return;
+        if (!textChannel) return;
 
         try {
             let msg;
-            if(obj) {
-                msg =  { embeds: [obj] };
+            if (obj) {
+                msg = { embeds: [obj] };
             } else {
                 msg = text;
             }
-            let promise = textChannel.send(msg);
-            if (promiseHandler) promise.then(promiseHandler);
+            let promisedMessage = await textChannel.send(msg);
+            if (promiseHandler) promiseHandler(promisedMessage);
+            return promisedMessage;
         } catch {
-            console.log("failed to send message:", text, "to channel", textChannel.id);
+            let msg = `Failed to send message: ${text} to channel ${textChannel.id}`;
+            console.log(msg);
+            console.error(msg);
         }
     }
 
@@ -218,30 +230,37 @@ ${message}
      * @param senderID The ID of the author of the message who will be able to delete the message prematurely if they so choose.
      * @param skarmbotObject a reference to the skarmbot.js object in order to update the toBeDeletedCache mapping of MessageID to senderID which will be created for the duration of the message's existence.
      */
-    static sendMessageDelete(channel: string | null, text: any, tts: any, obj: any, timerMS = 1000 * 60 * 60 * 24, senderID: any, skarmbotObject: { toBeDeletedCache: { [x: string]: { senderID: any; self: boolean; timeout: NodeJS.Timeout; }; }; }) {
+    static async sendMessageDelete(channel: TextChannel | null,
+        text: string, tts: boolean,
+        obj: APIEmbed,
+        timerMS = 1000 * 60 * 60 * 24,
+        senderID: string,
+        skarmbotObject: { toBeDeletedCache: { [messageID: string]: { senderID: string; self: boolean; timeout: any } } },
+    ) {
         if (channel == null) {
             console.log("null channel target with message: ", text);
             return;
         }
 
-        if (!this.hasMessageAccess(channel)) return;
+        if (!this.hasMessageAccess(channel.id)) return;
 
         try {
             //Skarm.logError("Sending async message");
-            channel.sendMessage(text, tts, obj).then(((message: { addReaction: (arg0: string) => void; id: string | number; delete: () => void; }) => {
-                //Skarm.logError("Async to be deleted message sent");
-                message.addReaction("\u274c");
-                var timeout = setTimeout(() => {
-                    delete skarmbotObject.toBeDeletedCache[message.id];
-                    try {
-                        message.delete();
-                    } catch (e) {
-                        //message was probably deleted by means of reaction.
-                        return Skarm.logError(JSON.stringify(e));
-                    }
-                }, timerMS);
-                skarmbotObject.toBeDeletedCache[message.id] = { senderID: senderID, self: false, timeout: timeout };
-            }));
+            let message = await Skarm.sendMessage(channel, text, tts, obj);
+            if(!message) return;
+
+            //Skarm.logError("Async to be deleted message sent");
+            message.addReaction("\u274c");
+            var timeout = setTimeout(() => {
+                delete skarmbotObject.toBeDeletedCache[message.id];
+                try {
+                    message.delete();
+                } catch (e) {
+                    //message was probably deleted by means of reaction.
+                    return Skarm.logError(JSON.stringify(e));
+                }
+            }, timerMS);
+            skarmbotObject.toBeDeletedCache[message.id] = { senderID: senderID, self: false, timeout: timeout };
         } catch {
             console.error("failed to send message: [REDACTED] to channel " + channel.id);
         }
@@ -453,7 +472,7 @@ ${message}
         let fields = lines[0].split(',');
 
         for (let i = 1; i < lines.length; i++) {
-            let datum = {};
+            let datum: { [key: string]: string } = {};
             let dataValues = lines[i].split(',');
             for (let j in fields) {
                 datum[fields[j]] = dataValues[j];
@@ -580,14 +599,13 @@ ${message}
     }
 
     /**
-     * @param {skarmbot} bot 
      * @param {string} userID 
      * @returns {string} username of the user to the best of Skarm's ability
       */
-    static getUserMention = function (bot: { client: { Users: { get: (arg0: any) => any; }; }; }, userID: any) {
+    static getUserMention = async function (userID: string) {
         let userMention;
         try {
-            let user = bot.client.Users.get(userID);
+            let user = await Constants.client.users.fetch(userID);
             userMention = Skarm.escapeMarkdown(user.username);  // user.username may be undefined if this user is lost to time.
         } catch (e) {
             userMention = `<@${userID}>`;                       // in those cases, just log their GUID
@@ -654,7 +672,7 @@ ${message}
                 } else {
                     //Skarm.spam(`Tail space not found.\n\`${dayTemp}\` from \`${message}\``);
                 }
-                let resultant = dayTemp.trim() - 0;
+                let resultant = Number(dayTemp.trim());
                 //Skarm.spam(`Output for parameter ${parameter}: \`${resultant}\` or as a string: \`${dayTemp}\` `);
                 if (!isNaN(resultant)) return resultant;
                 //Skarm.spam(`failed attempt to define parameter ${parameter}: ${dayTemp}\r\n from: ${message}`);
@@ -673,11 +691,11 @@ ${message}
         return [...message.matchAll(regex)].map(entry => entry[0]);
     }
 
-    static extractUser = function (message: any) {
+    static extractUser = async function (message: any) {
         let userCandidates = Skarm.extractGUIDs(message);
         let lastId = null;
         for (let id of userCandidates) {
-            let user = Constants.client.Users.get(id);
+            let user = await Constants.client.users.fetch(id);
             if (user) return id;
             lastId = id;
         }
@@ -713,6 +731,7 @@ ${message}
             // '\\' : '\\\\',
         };
         for (let r in replacements) {
+            // @ts-ignore
             text = text.replace(new RegExp(r, 'gm'), replacements[r]);
         }
         return text;

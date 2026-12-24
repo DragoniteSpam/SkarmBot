@@ -135,7 +135,7 @@ const linkFunctions = function (guild) {
         * @param {string} userid The id, server nickname, or Discord username of the member you want to look up
         * @returns An IGuildMember corresponding to the userid if it's an ID or Discord username, or an array of members if more than one member matches the userid if it's a server nickname
         */
-        userid = Skarm.extractUser(userid);    // clean up data
+        userid = await Skarm.extractUser(userid);    // clean up data
         let server = Guild.client.Guilds.get(this.id);
         let members = server.members;
         for (let member of members) {
