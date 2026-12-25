@@ -6,3 +6,7 @@ export function google(query: string) {
 export function stackOverflow(query: string) {
     return `<https://stackoverflow.com/search?q=${query.replace(/ +/gm, "+")}>`;
 }
+
+export let Web = {
+    google, stackOverflow
+};

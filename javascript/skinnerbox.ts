@@ -35,3 +35,11 @@ export function getLevel(exp: number) {
 export function getMinEXP(level: number) {
     return EXPREQ[level];
 }
+
+export let Skinner = {
+    EXP_BASE,
+    EXP_OFFSET,
+    EXP_SCALE,
+    getLevel,
+    getMinEXP,
+};
