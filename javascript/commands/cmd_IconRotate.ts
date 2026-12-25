@@ -1,8 +1,11 @@
 "use strict";
-const { parseCronExpression } = require("cron-schedule");
-const { IconRotator, Icon, isValidUrl } = require("../guildClasses/IconRotator.js");
-const { commandParamString, commandParamTokens } = require("../skarm.js");
-const { os, request, Skarm, Constants, Web, Users, Guilds, Permissions, Skinner, SarGroups, ShantyCollection } = require("./_imports.js");
+import { parseCronExpression } from "cron-schedule";
+import { IconRotator, Icon, isValidUrl } from "../guildClasses/IconRotator.js";
+import { Guild } from "../guild.js";
+import { User } from "../user.js";
+import { Skarm } from "../skarm.js";
+import { Permissions } from "../permissions.js";
+import { GuildMessageEvent, iSkarmbot, Command } from "../types.js";
 
 module.exports = {
     aliases: ["iconrotate", "ir"],
@@ -35,8 +38,8 @@ module.exports = {
     category: "administrative",
 
     execute(bot: iSkarmbot, e: GuildMessageEvent, userData: User, guildData: Guild) {
-        let args = commandParamString(e.message.content);
-        let params = commandParamTokens(e.message.content);
+        let args = Skarm.commandParamString(e.message.content);
+        let params = Skarm.commandParamTokens(e.message.content);
         let rotator = guildData.iconRotator;
 
         let command = params.splice(0, 1)[0];

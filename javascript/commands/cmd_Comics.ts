@@ -1,6 +1,10 @@
 "use strict";
-const ComicsCollection = require("../comics.js");
-const { os, request, Skarm, Constants, Web, Users, Guilds, Permissions, Skinner, SarGroups, ShantyCollection } = require("./_imports.js");
+import { ComicsCollection } from "../comics.js";
+import { Guild } from "../guild.js";
+import { User } from "../user.js";
+import { Skarm } from "../skarm.js";
+import { Permissions } from "../permissions.js";
+import { GuildMessageEvent, iSkarmbot, Command } from "../types.js";
 
 module.exports = {
     aliases: ["comics"],
@@ -32,8 +36,8 @@ module.exports = {
             for (let i in topics) {
                 let comicName = topics[i];
                 let subscription = subscriptions.get(e.message.channel.id, comicName);
-                if(subscription){
-                    if(subscription.live()){
+                if (subscription) {
+                    if (subscription.live()) {
                         body += `[${i}] **${comicName}** posts are currently set to: **NEW RELEASES**\n`;
                     } else {
                         body += `[${i}] **${comicName}** posts are currently set to: **HISTORIC RELEASES** (current entry: ${subscription.index} | latest entry: ${ComicsCollection.get(comicName).length()})\n`;
@@ -69,7 +73,7 @@ module.exports = {
 
         let comicName = topics[idx];
         if (subscriptions.isSubscribed(e.message.channel.id, comicName)) {
-            if(variedStart && args[1] === "next" && !subscriptions.isLive(e.message.channel.id, comicName)){
+            if (variedStart && args[1] === "next" && !subscriptions.isLive(e.message.channel.id, comicName)) {
                 // Skarm.sendMessageDelay(e.message.channel, `Polling next ${comicName}!`);
                 subscriptions.next(e.message.channel.id, comicName);
             } else {
@@ -77,14 +81,14 @@ module.exports = {
                 Skarm.sendMessageDelay(e.message.channel, `${comicName} will no longer be sent to **${e.message.channel.name}!**`);
             }
         } else {
-            if(!variedStart){
+            if (!variedStart) {
                 // basic subscription case: new releases
                 subscriptions.subscribe(e.message.channel.id, comicName);
                 Skarm.sendMessageDelay(e.message.channel, `New releases of ${comicName} will be sent to **${e.message.channel.name}!**`);
             } else {
                 // validate the argument
                 let startIdx = Math.floor(Number(args[1]));
-                if(!Number.isInteger(startIdx) || startIdx < 0) {
+                if (!Number.isInteger(startIdx) || startIdx < 0) {
                     Skarm.sendMessageDelay(e.message.channel, `Invalid starting point: \`${startIdx}\``);
                     return;
                 }
