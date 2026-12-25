@@ -6,19 +6,19 @@ import { readFile, writeFile } from "fs";
 import fs from "fs";
 import { Encrypt } from "./encryption.js";
 import { Skarm } from "./skarm.js";
-import {Constants} from "./constants.js";
-import {Permissions} from "./permissions.js";
-import {Skinner} from "./skinnerbox.js";
-import {User} from "./user.js";
+import { Constants } from "./constants.js";
+import { Permissions } from "./permissions.js";
+import { Skinner } from "./skinnerbox.js";
+import { User } from "./user.js";
 import { ShantyIterator } from "./shanties.js";
 
-import {SarGroup} from "./guildClasses/sar.js";
-import {Parrot} from "./guildClasses/parrot.js";
-import {AutoPin} from "./guildClasses/autopin.js";
+import { SarGroup } from "./guildClasses/sar.js";
+import { Parrot } from "./guildClasses/parrot.js";
+import { AutoPin } from "./guildClasses/autopin.js";
 import { Zipf } from "./guildClasses/zipf.js";
 import { ComicSubscriptions } from "./guildClasses/comicSubscriptions.js";
 import { AnonymousPoll } from "./guildClasses/anonymousPoll.js";
-import {BirthdayAnnouncer} from "./guildClasses/BirthdayAnnouncer.js";
+import { BirthdayAnnouncer } from "./guildClasses/BirthdayAnnouncer.js";
 import { IconRotator } from "./guildClasses/IconRotator.js";
 
 
