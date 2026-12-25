@@ -4,6 +4,7 @@ import { APIEmbed, GuildTextBasedChannel, Message, PermissionFlagsBits, TextChan
 import { Constants } from "./constants.js";
 import { Permissions } from "./permissions.js";
 import { Keyword } from "./keywords.js";
+import { Command, GuildMessageEvent } from "./types.js";
 
 // Static methods. Static methods everywhere.
 export class Skarm {
@@ -273,7 +274,10 @@ ${message}
         Guilds.get(channel.guild_id).queueMessage(channel, message, tts, obj);
     }
 
-    static help(cmd: { params: any; aliases: any[]; examples: any; usageChar: string; helpText: any; }, e: { message: { channel: string | TextChannel | null; }; }) {
+    static help(
+        cmd: Command, 
+        e: GuildMessageEvent,
+    ) {
         // the parameters available for this function
         let paramString = " ";
         for (let param of cmd.params) {
@@ -293,13 +297,13 @@ ${message}
         Skarm.sendMessageDelay(e.message.channel, " ", false, {
             color: Skarm.generateRGB(),
             //author: Constants.self,
-            timestamp: new Date(),
+            timestamp: (new Date()).toLocaleString('sv-en'),
             title: "Command usage: e" + cmd.usageChar + cmd.aliases[0] + paramString,
             description: cmd.helpText,
             fields: fields,
             footer: {
                 text: "Skarmbot command support",
-                icon_url: Constants.self.avatarURL,
+                icon_url: Constants.self?.displayAvatarURL(),
             }
         });
     }
@@ -654,7 +658,7 @@ ${message}
         return tokens.join(" ");
     }
 
-    static attemptNumParameterFetch = function (message: string, parameter: any) {
+    static attemptNumParameterFetch = function (message: string, parameter: string) {
         // "e!doAThing -parameter NNN -parameter q"
         //  ^------------------------------------^
         if (message.includes(parameter)) {

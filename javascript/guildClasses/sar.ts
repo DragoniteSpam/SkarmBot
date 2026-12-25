@@ -220,8 +220,6 @@ let linkFunctions = function (sarGroup){
     sarGroup.getGroupName = function(){
         return sarGroup.name;
     };
-
-
 }
 
 

@@ -10,3 +10,4 @@ temp
 .vscode/launch.json
 work_chronicles.json
 /archives
+*.js
