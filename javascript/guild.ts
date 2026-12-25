@@ -3,7 +3,6 @@
 import { Client } from "discord.js";
 import { readFile, writeFile } from "fs";
 
-import fs from "fs";
 import { Encrypt } from "./encryption.js";
 import { Skarm } from "./skarm.js";
 import { Constants } from "./constants.js";
