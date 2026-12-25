@@ -18,7 +18,7 @@ module.exports = {
         perms: Permissions.MOM,
         category: "infrastructure",
 
-        execute(bot, e, userData, guildData) {
+        execute(bot: iSkarmbot, e: GuildMessageEvent, userData: User, guildData: Guild) {
             let tokens = Skarm.commandParamTokens(e.message.content);
             try {
                 let struct = guildData;
@@ -52,7 +52,7 @@ module.exports = {
             }
         },
 
-        help(bot, e) {
+        help(bot: iSkarmbot, e: GuildMessageEvent) {
             Skarm.sendMessageDelay(e.message.channel, "(◕ ε ◕)");
         },
 }

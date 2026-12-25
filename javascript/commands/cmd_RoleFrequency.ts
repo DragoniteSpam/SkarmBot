@@ -17,7 +17,7 @@ module.exports = {
         ignoreHidden: true,
         category: "general",
         //todo: specify only works in guilds
-        execute(bot, e, userData, guildData) {
+        execute(bot: iSkarmbot, e: GuildMessageEvent, userData: User, guildData: Guild) {
             let param = Skarm.commandParamTokens(e.message.content);
             let tableUpperBound = Infinity;
             if(param.length){

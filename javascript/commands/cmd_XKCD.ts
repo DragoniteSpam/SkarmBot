@@ -19,11 +19,11 @@ module.exports = {
         ignoreHidden: true,
         category: "web",
 
-        execute(bot, e, userData, guildData) {
+        execute(bot: iSkarmbot, e: GuildMessageEvent, userData: User, guildData: Guild) {
             bot.comics.get("xkcd").post(e.message.channel, Skarm.commandParamString(e.message.content));
         },
         
-        help(bot, e) {
+        help(bot: iSkarmbot, e: GuildMessageEvent) {
             Skarm.help(this, e);
         },
 }

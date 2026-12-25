@@ -25,7 +25,7 @@ module.exports = {
         perms: Permissions.MOM,
         category: "infrastructure",
 
-        execute(bot, e, userData, guildData) {
+        execute(bot: iSkarmbot, e: GuildMessageEvent, userData: User, guildData: Guild) {
             let savecode = Constants.SaveCodes.EXIT;
             //save data before a shutdown
             let tokens = Skarm.commandParamTokens(e.message.content.toLowerCase());
@@ -44,7 +44,7 @@ module.exports = {
             Skarm.log("Shutting down by order of <@" + e.message.author.id + ">");
         },
         
-        help(bot, e) {
+        help(bot: iSkarmbot, e: GuildMessageEvent) {
             Skarm.help(this, e);
         },
 }

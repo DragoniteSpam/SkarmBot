@@ -17,7 +17,7 @@ module.exports = {
         perms: Permissions.MOD,
         category: "administrative",
 
-        execute(bot, e, userData, guildData) {
+        execute(bot: iSkarmbot, e: GuildMessageEvent, userData: User, guildData: Guild) {
 
             if (guildData.toggleHiddenChannel(e.message.channel.id)) {
                 Skarm.sendMessageDelay(e.message.channel, "**" + e.message.channel.name + "** is now hidden from " + bot.nick);
@@ -26,7 +26,7 @@ module.exports = {
             }
         },
 
-        help(bot, e) {
+        help(bot: iSkarmbot, e: GuildMessageEvent) {
             Skarm.help(this, e);
         },
 }

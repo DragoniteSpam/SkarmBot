@@ -17,12 +17,12 @@ module.exports = {
         perms: Permissions.MOM,
         category: "infrastructure",
 
-        execute(bot, e, userData, guildData) {
+        execute(bot: iSkarmbot, e: GuildMessageEvent, userData: User, guildData: Guild) {
             let msg = Skarm.commandParamString(e.message.content);
             Skarm.logError(msg);
         },
 
-        help(bot, e) {
+        help(bot: iSkarmbot, e: GuildMessageEvent) {
             Skarm.sendMessageDelay(e.message.channel, "(◕ ε ◕)");
         },
 }

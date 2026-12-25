@@ -19,7 +19,7 @@ module.exports = {
     ignoreHidden: true,
     category: "general",
 
-    execute(bot, e, userData, guildData) {
+    execute(bot: iSkarmbot, e: GuildMessageEvent, userData: User, guildData: Guild) {
         let action = Skarm.commandParamString(e.message.content);
         switch (action) {
             case "":
@@ -61,7 +61,7 @@ module.exports = {
         }
     },
 
-    help(bot, e) {
+    help(bot: iSkarmbot, e: GuildMessageEvent) {
         Skarm.help(this, e);
     },
 }

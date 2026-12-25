@@ -17,7 +17,7 @@ module.exports = {
         perms: Permissions.MOM,
         category: "infrastructure",
 
-        execute(bot, e, userData, guildData) {
+        execute(bot: iSkarmbot, e: GuildMessageEvent, userData: User, guildData: Guild) {
             bot.save(Constants.SaveCodes.DONOTHING);
             Skarm.sendMessageDelay(e.message.channel, "Data has been saved.");
         },

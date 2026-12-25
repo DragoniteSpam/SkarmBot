@@ -22,7 +22,7 @@ module.exports = {
     perms: Permissions.MOD,
     category: "administrative",
 
-    execute(bot, e, userData, guildData) {
+    execute(bot: iSkarmbot, e: GuildMessageEvent, userData: User, guildData: Guild) {
         let topics = ComicsCollection.getAvailableSubscriptions();
         let args = Skarm.commandParamTokens(e.message.content);
         let subscriptions = guildData.comicSubscriptions;
@@ -96,7 +96,7 @@ module.exports = {
         }
     },
 
-    help(bot, e) {
+    help(bot: iSkarmbot, e: GuildMessageEvent) {
         Skarm.help(this, e);
     },
 }

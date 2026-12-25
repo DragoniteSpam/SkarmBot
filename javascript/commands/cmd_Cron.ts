@@ -31,7 +31,7 @@ module.exports = {
     ignoreHidden: true,
     category: `meta`,
 
-    execute(bot, e, userData, guildData) {
+    execute(bot: iSkarmbot, e: GuildMessageEvent, userData: User, guildData: Guild) {
         let expression = Skarm.commandParamString(e.message.content);
         try {
             let cron = parseCronExpression(expression);
@@ -41,7 +41,7 @@ module.exports = {
         }
     },
 
-    help(bot, e) {
+    help(bot: iSkarmbot, e: GuildMessageEvent) {
         Skarm.help(this, e);
     },
 }

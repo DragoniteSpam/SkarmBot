@@ -26,7 +26,7 @@ module.exports = {
         perms: Permissions.MOD,
         category: "administrative",
 
-        execute(bot, e, userData, guildData) {
+        execute(bot: iSkarmbot, e: GuildMessageEvent, userData: User, guildData: Guild) {
             let tokens = Skarm.commandParamTokens(e.message.content);
             let ap = guildData.autoPin;
             let srcChannel = e.message.channel;
@@ -134,7 +134,7 @@ module.exports = {
             Skarm.sendMessageDelay(srcChannel, "Invalid argument is not text channel, `clear`, `max #`, `enable`, or `disable`:" + arg0);
         },
 
-        help(bot, e) {
+        help(bot: iSkarmbot, e: GuildMessageEvent) {
             Skarm.help(this, e);
         },
 }

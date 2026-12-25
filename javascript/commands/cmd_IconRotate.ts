@@ -34,7 +34,7 @@ module.exports = {
     perms: Permissions.MOD,
     category: "administrative",
 
-    execute(bot, e, userData, guildData) {
+    execute(bot: iSkarmbot, e: GuildMessageEvent, userData: User, guildData: Guild) {
         let args = commandParamString(e.message.content);
         let params = commandParamTokens(e.message.content);
         let rotator = guildData.iconRotator;
@@ -70,7 +70,7 @@ module.exports = {
         send(e, rotator);
     },
 
-    help(bot, e) {
+    help(bot: iSkarmbot, e: GuildMessageEvent) {
         Skarm.help(this, e);
     },
 }

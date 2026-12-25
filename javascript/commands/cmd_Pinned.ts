@@ -17,7 +17,7 @@ module.exports = {
         ignoreHidden: true,
         category: "general",
 
-        execute(bot, e, userData, guildData) {
+        execute(bot: iSkarmbot, e: GuildMessageEvent, userData: User, guildData: Guild) {
             let tokens = Skarm.commandParamTokens(e.message.content);
 
             let channel,targetChannelID;

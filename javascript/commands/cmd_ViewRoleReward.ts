@@ -16,7 +16,7 @@ module.exports = {
         ignoreHidden:true,
         category: "leveling",
 
-        execute(bot, e, userData, guildData) {
+        execute(bot: iSkarmbot, e: GuildMessageEvent, userData: User, guildData: Guild) {
             let roles = guildData.rolesTable;
             if(Object.keys(roles).length===0){
                 Skarm.sendMessageDelay(e.message.channel,"No roles configured to be rewarded from leveling up in "+e.message.guild.name);
@@ -39,7 +39,7 @@ module.exports = {
             });
 
         },
-        help(bot, e) {
+        help(bot: iSkarmbot, e: GuildMessageEvent) {
             Skarm.help(this, e);
         },
 }

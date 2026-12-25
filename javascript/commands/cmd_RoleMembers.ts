@@ -18,7 +18,7 @@ module.exports = {
         ignoreHidden: true,
         category: "general",
 
-        execute(bot, e, userData, guildData) {
+        execute(bot: iSkarmbot, e: GuildMessageEvent, userData: User, guildData: Guild) {
             let targets = Skarm.commandParamString(e.message.content.toLowerCase().trim()).replace(/ /gm, "").split(",");
             //todo: provide support for multiple roles to filter by
             let guildRoles = e.message.guild.roles;
@@ -83,7 +83,7 @@ module.exports = {
             Skarm.sendMessageDelay(e.message.channel, " ",false, embedobj);
         },
 
-        help(bot, e) {
+        help(bot: iSkarmbot, e: GuildMessageEvent) {
             Skarm.help(this, e);
         },
 }

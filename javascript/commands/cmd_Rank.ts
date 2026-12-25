@@ -17,7 +17,7 @@ module.exports = {
         ignoreHidden: true,
         category: "leveling",
 
-        execute(bot, e, userData, guildData) {
+        execute(bot: iSkarmbot, e: GuildMessageEvent, userData: User, guildData: Guild) {
             let target = e.message.author.id;
             let tok = Skarm.commandParamTokens(e.message.content);
             let outputBase = " ";
@@ -63,7 +63,7 @@ module.exports = {
             });
         },
         
-        help(bot, e) {
+        help(bot: iSkarmbot, e: GuildMessageEvent) {
             Skarm.help(this, e);
         },
 }

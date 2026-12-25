@@ -16,13 +16,13 @@ module.exports = {
         perms: Permissions.MOM,
         category: "infrastructure",
 
-        execute(bot, e, userData, guildData) {
+        execute(bot: iSkarmbot, e: GuildMessageEvent, userData: User, guildData: Guild) {
             Skarm.log("Restarting by order of <@" + e.message.author.id + ">");
             //save memory before a restart
             bot.save(Constants.SaveCodes.REBOOT);
         },
         
-        help(bot, e) {
+        help(bot: iSkarmbot, e: GuildMessageEvent) {
             Skarm.help(this, e);
         },
 }

@@ -21,7 +21,7 @@ module.exports = {
         ignoreHidden: true,
         category: "general",
 
-        execute(bot, e, userData, guildData) {
+        execute(bot: iSkarmbot, e: GuildMessageEvent, userData: User, guildData: Guild) {
             let message = Skarm.commandParamString(e.message.content.toLowerCase());
             if (message.includes("+")) message = message.replace("+", " + ").replace(/ {2,}/gm, " ");
             let tokens = message.split(" ");
@@ -74,7 +74,7 @@ module.exports = {
             Skarm.sendMessageDelay(e.message.channel, `${rollValues.join(" + ")} = **${rollAccumulator}**`);
         },
 
-        help(bot, e) {
+        help(bot: iSkarmbot, e: GuildMessageEvent) {
             Skarm.help(this, e);
         },
 }

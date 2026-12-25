@@ -130,7 +130,7 @@ module.exports = {
             guildData.modifyExpBuffRoles(channel, action, role, stat, modifier);
         },
 
-        help(bot, e) {
+        help(bot: iSkarmbot, e: GuildMessageEvent) {
             Skarm.help(this, e);
         },
 }

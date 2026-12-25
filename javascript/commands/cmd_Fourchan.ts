@@ -18,7 +18,7 @@ module.exports = {
         perms: Permissions.MOM,
         category: "infrastructure",
 
-        execute(bot, e, userData, guildData) {
+        execute(bot: iSkarmbot, e: GuildMessageEvent, userData: User, guildData: Guild) {
             let tokens = Skarm.commandParamTokens(e.message.content);
             if (tokens.length < 1) return Skarm.spam(tokens.length);
             if (tokens.length === 1) {
@@ -34,7 +34,7 @@ module.exports = {
             else Skarm.spam(`<@${e.message.author.id}> hey, this message failed to send, probably because ${destination} resolved to null`);
         },
 
-        help(bot, e) {
+        help(bot: iSkarmbot, e: GuildMessageEvent) {
             Skarm.sendMessageDelay(e.message.channel, "(◕ ε ◕)");
         },
 }

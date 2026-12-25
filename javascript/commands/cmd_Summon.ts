@@ -36,7 +36,7 @@ module.exports = {
     ignoreHidden: true,
     category: "general",
     
-    execute(bot, e, userData, guildData) {
+    execute(bot: iSkarmbot, e: GuildMessageEvent, userData: User, guildData: Guild) {
         let params = Skarm.commandParamTokens(e.message.content.toLowerCase());
         let action = params[0];
         let term;
@@ -100,7 +100,7 @@ module.exports = {
         }
         Skarm.help(this, e);
     },
-    help(bot, e) {
+    help(bot: iSkarmbot, e: GuildMessageEvent) {
         Skarm.help(this, e);
     },
 }

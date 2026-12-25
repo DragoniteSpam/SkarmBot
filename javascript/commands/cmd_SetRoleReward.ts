@@ -20,7 +20,7 @@ module.exports = {
         category: "leveling",
         perms: Permissions.MOD,
 
-        execute(bot, e, userData, guildData) {
+        execute(bot: iSkarmbot, e: GuildMessageEvent, userData: User, guildData: Guild) {
             if(e.message.guild === null){
                 Skarm.sendMessageDelay(e.message.channel, "Error: guild not found.");
                 return;
@@ -64,7 +64,7 @@ module.exports = {
             Skarm.help(bot,e);
         },
         
-        help(bot, e) {
+        help(bot: iSkarmbot, e: GuildMessageEvent) {
             Skarm.help(this, e);
         },
 }

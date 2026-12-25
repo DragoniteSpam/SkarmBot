@@ -19,7 +19,7 @@ module.exports = {
         perms: Permissions.MOD,
         category: "administrative",
 
-        execute(bot, e, userData, guildData) {
+        execute(bot: iSkarmbot, e: GuildMessageEvent, userData: User, guildData: Guild) {
             let tokens = Skarm.commandParamTokens(e.message.content);
             let channel = e.message.channel;
 
@@ -34,7 +34,7 @@ module.exports = {
             Skarm.sendMessageDelay(channel, `Message alerts for suspicious markdown links are ${guildData.deceptiveMarkdownLinkAlert ? "enabled" : "disabled"}.`);
         },
         
-        help(bot, e) {
+        help(bot: iSkarmbot, e: GuildMessageEvent) {
             Skarm.help(this, e);
         },
 }

@@ -22,7 +22,7 @@ module.exports = {
         ignoreHidden: false,
         category: "meta",
 
-        execute(bot, e, userData, guildData) {
+        execute(bot: iSkarmbot, e: GuildMessageEvent, userData: User, guildData: Guild) {
             let cmd = Skarm.commandParamTokens(e.message.content)[0];
             if (e.message.content === "e!?")
                 cmd = "?";
@@ -83,7 +83,7 @@ module.exports = {
             Skarm.sendMessageDelay(e.message.channel, "Command not found: " + cmd + ". Use the help command followed by the name of the command you wish to look up.");
         },
 
-        help(bot, e) {
+        help(bot: iSkarmbot, e: GuildMessageEvent) {
             Skarm.help(this, e);
         },
 }

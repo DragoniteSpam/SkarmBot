@@ -18,7 +18,7 @@ module.exports = {
         ignoreHidden: true,
         category: "leveling",
 
-        execute(bot, e, userData, guildData) {
+        execute(bot: iSkarmbot, e: GuildMessageEvent, userData: User, guildData: Guild) {
             let message = Skarm.commandParamString(e.message.content).toLowerCase();
             let tokens = Skarm.commandParamTokens(e.message.content);
             let force = tokens.includes("-f");

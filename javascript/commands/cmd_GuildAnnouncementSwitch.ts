@@ -19,7 +19,7 @@ module.exports = {
         category: "leveling",
         perms: Permissions.MOD,
 
-        execute(bot, e, userData, guildData) {
+        execute(bot: iSkarmbot, e: GuildMessageEvent, userData: User, guildData: Guild) {
             if (!guildData.hasPermissions(userData, Permissions.MOD)) {
                 Skarm.spam("Unauthorized edit detected. Due to finite storage, this incident will not be reported.");
                 return;
@@ -43,7 +43,7 @@ module.exports = {
             Skarm.sendMessageDelay(e.message.channel, "Level ups will not be announced in this guild");
         },
         
-        help(bot, e) {
+        help(bot: iSkarmbot, e: GuildMessageEvent) {
             Skarm.help(this, e);
         },
 }

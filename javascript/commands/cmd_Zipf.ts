@@ -20,13 +20,13 @@ module.exports = {
         ignoreHidden: true,
         category: "meta",
 
-        execute(bot, e, userData, guildData) {
+        execute(bot: iSkarmbot, e: GuildMessageEvent, userData: User, guildData: Guild) {
             let args = Skarm.commandParamString(e.message.content);
             if (!args || args.length < 1) args = 1;
             Skarm.sendMessageDelay(e.message.channel, guildData.zipf.getZipfSubset(args));
         },
 
-        help(bot, e) {
+        help(bot: iSkarmbot, e: GuildMessageEvent) {
             Skarm.help(this, e);
         },
 }

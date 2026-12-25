@@ -17,7 +17,7 @@ module.exports = {
         ignoreHidden: true,
         category: "meta",
 
-        execute(bot, e, userData, guildData) {
+        execute(bot: iSkarmbot, e: GuildMessageEvent, userData: User, guildData: Guild) {
             let target = Skarm.commandParamString(e.message.content);
             let names = Object.keys(ShantyCollection.shanties);
             let shanties = "";
@@ -33,7 +33,7 @@ module.exports = {
             Skarm.sendMessageDelay(e.message.channel, "I recall the following shanties:\n" + shanties.substring(0,shanties.trim().length - 1));
         },
         
-        help(bot, e) {
+        help(bot: iSkarmbot, e: GuildMessageEvent) {
             Skarm.help(this, e);
         },
 }

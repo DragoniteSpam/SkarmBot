@@ -16,12 +16,12 @@ module.exports = {
         ignoreHidden: false,
         category: "leveling",
 
-        execute(bot, e, userData, guildData) {
+        execute(bot: iSkarmbot, e: GuildMessageEvent, userData: User, guildData: Guild) {
             guildData.roleCheck(e.message.member, guildData.expTable[e.message.author.id]);
             Skarm.sendMessageDelay(e.message.channel,"Refreshed your roles!");
         },
 
-        help(bot, e) {
+        help(bot: iSkarmbot, e: GuildMessageEvent) {
             Skarm.help(this, e);
         },
 }

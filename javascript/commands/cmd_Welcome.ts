@@ -20,7 +20,7 @@ module.exports = {
         perms: Permissions.MOD,
         category: "administrative",
 
-        execute(bot, e, userData, guildData) {
+        execute(bot: iSkarmbot, e: GuildMessageEvent, userData: User, guildData: Guild) {
             if(guildData.welcoming===undefined)
                 guildData.welcoming=true;
             if(guildData.welcomes===undefined){
@@ -72,7 +72,7 @@ module.exports = {
             Skarm.sendMessageDelay(e.message.channel,"Current welcome messages in "+e.message.guild.name+":\n"+retStr);
         },
 
-        help(bot, e) {
+        help(bot: iSkarmbot, e: GuildMessageEvent) {
             Skarm.help(this, e);
         },
 }

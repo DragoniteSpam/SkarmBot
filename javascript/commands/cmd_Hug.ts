@@ -17,13 +17,13 @@ module.exports = {
         ignoreHidden: true,
         category: "general",
 
-        execute(bot, e, userData, guildData) {
+        execute(bot: iSkarmbot, e: GuildMessageEvent, userData: User, guildData: Guild) {
             let target = Skarm.commandParamTokens(e.message.content)[0];
             if(target == null) target = e.message.author.username;
             Skarm.sendMessageDelay(e.message.channel, "_hugs " + target + "_");
         },
         
-        help(bot, e) {
+        help(bot: iSkarmbot, e: GuildMessageEvent) {
             Skarm.help(this, e);
         },
 }

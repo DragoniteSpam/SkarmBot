@@ -18,7 +18,7 @@ module.exports = {
         ignoreHidden: true,
         category: "meta",
 
-        execute(bot, e, userData, guildData) {
+        execute(bot: iSkarmbot, e: GuildMessageEvent, userData: User, guildData: Guild) {
             let newNick = Skarm.commandParamString(e.message.content);
             if (!newNick.length) {
                 Skarm.sendMessageDelay(e.message.channel, `Your current nickname is: ${userData.nickName}`);
@@ -33,7 +33,7 @@ module.exports = {
             Skarm.sendMessageDelay(e.message.channel, `Skarm will now refer to you as "${userData.nickName}"`);
         },
 
-        help(bot, e) {
+        help(bot: iSkarmbot, e: GuildMessageEvent) {
             Skarm.help(this, e);
         },
 }

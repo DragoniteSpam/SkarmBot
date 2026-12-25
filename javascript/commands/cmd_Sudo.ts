@@ -17,7 +17,7 @@ module.exports = {
         ignoreHidden: false,
         category: "administrative",
 
-        execute(bot, e, userData, guildData) {
+        execute(bot: iSkarmbot, e: GuildMessageEvent, userData: User, guildData: Guild) {
             let words = Skarm.commandParamTokens(e.message.content);
             let member;
             if(words.length===1){
@@ -48,7 +48,7 @@ module.exports = {
             );
         },
         
-        help(bot, e) {
+        help(bot: iSkarmbot, e: GuildMessageEvent) {
             Skarm.help(this, e);
         },
 }

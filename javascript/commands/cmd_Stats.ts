@@ -14,7 +14,7 @@ module.exports = {
         ignoreHidden: false,
         category: "meta",
 
-        execute(bot, e, userData, guildData) {
+        execute(bot: iSkarmbot, e: GuildMessageEvent, userData: User, guildData: Guild) {
             let uptime = process.uptime();
             let uptimeDays = Math.floor(uptime / 86400);
             let uptimeHours = Math.floor((uptime / 3600) % 24);
@@ -44,7 +44,7 @@ module.exports = {
             );
         },
 
-        help(bot, e) {
+        help(bot: iSkarmbot, e: GuildMessageEvent) {
             Skarm.help(this, e);
         },
 }

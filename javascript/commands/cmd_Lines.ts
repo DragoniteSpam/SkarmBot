@@ -17,13 +17,13 @@ module.exports = {
         ignoreHidden: true,
         category: "meta",
 
-        execute(bot, e, userData, guildData) {
+        execute(bot: iSkarmbot, e: GuildMessageEvent, userData: User, guildData: Guild) {
             let guild = e.message.guild;
             Skarm.sendMessageDelay(e.message.channel, "Lines known for **" +
                 guild.name + "**: " + Guilds.get(guild.id).getLineCount());
         },
 
-        help(bot, e) {
+        help(bot: iSkarmbot, e: GuildMessageEvent) {
             Skarm.help(this, e);
         },
 }

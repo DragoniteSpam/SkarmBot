@@ -18,7 +18,7 @@ module.exports = {
         perms: Permissions.MOD,
         category: "administrative",
 
-        execute(bot, e, userData, guildData) {
+        execute(bot: iSkarmbot, e: GuildMessageEvent, userData: User, guildData: Guild) {
             let args = Skarm.commandParamTokens(e.message.content);
             
             if (args.length === 0) {
@@ -72,7 +72,7 @@ module.exports = {
             }
         },
         
-        help(bot, e) {
+        help(bot: iSkarmbot, e: GuildMessageEvent) {
             Skarm.help(this, e);
         },
 }

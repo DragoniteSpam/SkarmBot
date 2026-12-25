@@ -13,11 +13,11 @@ module.exports = {
     perms: Permissions.MOM,
     category: "infrastructure",
 
-    execute(bot, e, userData, guildData) {
+    execute(bot: iSkarmbot, e: GuildMessageEvent, userData: User, guildData: Guild) {
         Skarm.sendMessageDelay(e.message.channel, "```" + JSON.stringify(userData, null, 4) + "```");
     },
 
-    help(bot, e) {
+    help(bot: iSkarmbot, e: GuildMessageEvent) {
         Skarm.help(this, e);
     },
 }
