@@ -1,5 +1,9 @@
 "use strict";
-const {os, request, Skarm, Constants, Web, Users, Guilds, Permissions, Skinner, SarGroups, ShantyCollection} = require("./_imports.js");
+import { Guild } from "../guild.js";
+import { User } from "../user.js";
+import { Skarm } from "../skarm.js";
+import { Permissions } from "../permissions.js";
+import { GuildMessageEvent, iSkarmbot, Command } from "../types.js";
 const ViewRoleReward = require("./cmd_ViewRoleReward.js");
 
 module.exports = {

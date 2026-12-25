@@ -1,5 +1,8 @@
 "use strict";
-const {os, request, Skarm, Constants, Web, Users, Guilds, Permissions, Skinner, SarGroups, ShantyCollection} = require("./_imports.js");
+import { Guild } from "../guild.js";
+import { Skarm } from "../skarm.js";
+import { User } from "../user.js";
+import { GuildMessageEvent, iSkarmbot, Command } from "../types.js";
 
 module.exports = {
     aliases: ["action", "actions", "actioncount"],
@@ -12,13 +15,13 @@ module.exports = {
     ignoreHidden: true,
     category: "meta",
 
-    execute(bot, e, userData, guildData) {
+    execute(bot: iSkarmbot, e: GuildMessageEvent, userData: User, guildData: Guild) {
         let guild = e.message.guild;
         Skarm.sendMessageDelay(e.message.channel, "Actions known for **" +
             guild.name + "**: " + guildData.getActionCount());
     },
-    
-    help(bot, e) {
+
+    help(bot: iSkarmbot, e: GuildMessageEvent) {
         Skarm.help(this, e);
     },
-}
+};
