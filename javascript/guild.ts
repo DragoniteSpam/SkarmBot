@@ -3,23 +3,23 @@
 import { Client } from "discord.js";
 import { readFile, writeFile } from "fs";
 
-const fs = require("fs");
+import fs from "fs";
 import { Encrypt } from "./encryption.js";
 import { Skarm } from "./skarm.js";
-const Constants = require("./constants.js");
-const Permissions = require("./permissions.js");
-const Skinner = require("./skinnerbox.js");
-const User = require("./user.js");
-const { ShantyIterator } = require("./shanties.js");
+import {Constants} from "./constants.js";
+import {Permissions} from "./permissions.js";
+import {Skinner} from "./skinnerbox.js";
+import {User} from "./user.js";
+import { ShantyIterator } from "./shanties.js";
 
-const SarGroups = require("./guildClasses/sar.js");
-const Parrot = require("./guildClasses/parrot.js");
-const AutoPin = require("./guildClasses/autopin.js");
-const { Zipf } = require("./guildClasses/zipf.js");
-const { ComicSubscriptions } = require("./guildClasses/comicSubscriptions.js");
-const { AnonymousPoll } = require("./guildClasses/anonymousPoll.js");
-const BirthdayAnnouncer = require("./guildClasses/BirthdayAnnouncer.js");
-const { IconRotator } = require("./guildClasses/IconRotator.js");
+import {SarGroup} from "./guildClasses/sar.js";
+import {Parrot} from "./guildClasses/parrot.js";
+import {AutoPin} from "./guildClasses/autopin.js";
+import { Zipf } from "./guildClasses/zipf.js";
+import { ComicSubscriptions } from "./guildClasses/comicSubscriptions.js";
+import { AnonymousPoll } from "./guildClasses/anonymousPoll.js";
+import {BirthdayAnnouncer} from "./guildClasses/BirthdayAnnouncer.js";
+import { IconRotator } from "./guildClasses/IconRotator.js";
 
 
 const guilddb = "../skarmData/guilds.penguin";
@@ -83,7 +83,7 @@ const linkVariables = function (guild: Guild) {
 // since de/serialized objects don't keep their functions
 const linkFunctions = function (guild) {
     for (let groupName in guild.selfAssignedRoles) {
-        SarGroups.initialize(guild.selfAssignedRoles[groupName]);
+        SarGroup.initialize(guild.selfAssignedRoles[groupName]);
     }
 
     guild.parrot ??= new Parrot(guild.id);

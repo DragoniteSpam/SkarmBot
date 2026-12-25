@@ -150,7 +150,7 @@ let linkFunctions = function (autoPin: AutoPin){
 
 type Destination = string;
 
-class AutoPin {
+export class AutoPin {
     directForwarding: {[source: string]: Destination};
     defaultForward?: string;
     maxPinCount: number;
@@ -196,5 +196,3 @@ class AutoPin {
         linkFunctions(autoPin);
     }
 }
-
-module.exports = AutoPin;
